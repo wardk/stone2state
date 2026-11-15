@@ -1,0 +1,16 @@
+.species-tabs,
+.map-tabs {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .species-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+  }
+
+  .species-tabs button {
+    min-width: 0;
+  }
+}

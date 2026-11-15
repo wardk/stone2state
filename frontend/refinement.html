@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Refinement inspector · Stone to State</title>
+  <link rel="stylesheet" href="refinement.css?v=10">
+</head>
+<body>
+  <header>
+    <div class="brand"><a href="./">← World atlas</a><span class="mark">S</span><div><strong>Refinement inspector</strong><small>Regional layers · 25 km → 1 km</small></div></div>
+    <div class="heading-actions"><span id="location" class="location">Loading world…</span><a id="regionalLink" href="regional.html">125 km view</a><button id="copyLink" type="button">Copy location</button></div>
+  </header>
+  <main>
+    <section class="intro"><div><span class="eyebrow">REGIONAL REFINEMENT · 25 KM → 1 KM</span><h1>Inspect the local landscape</h1><p>Choose a place on the world map. Click the detail map to inspect a 1 km cell; scroll to move south or north, Shift-scroll to move east or west.</p></div><div id="status" role="status">Loading overview…</div></section>
+    <section class="workspace" aria-label="Refinement maps and selected location">
+      <div class="navigator-stack">
+        <article class="panel world-panel"><div class="panel-head"><div><span class="scale">NAVIGATE</span><h2>25 km world</h2></div><div class="map-actions"><button id="zoomOut" title="Zoom out" type="button">−</button><span id="zoomLabel">1×</span><button id="zoomIn" title="Zoom in" type="button">+</button></div></div><canvas id="worldMap" aria-label="25 km world map"></canvas><p>Click to choose · drag to pan · scroll to zoom</p></article>
+        <article class="panel facts-panel"><span class="scale">25 KM PARENT</span><h3 id="worldCellTitle">—</h3><dl id="worldFacts"></dl></article>
+      </div>
+      <article class="panel detail-panel"><div class="panel-head"><div><span class="scale">DETAIL MAP</span><h2>1 km cells</h2></div><span id="localLabel" class="coordinates">—</span></div><div class="layer-controls"><label for="layerSelect">Show layer</label><select id="layerSelect"><option value="terrain">Terrain and water</option><option value="water">Water and flow</option><option value="material">Surface material</option><option value="soil_class">Soil class</option><option value="soil_depth">Soil depth</option><option value="texture">Soil texture</option><option value="nutrients">Mineral nutrients</option><option value="waterlogging">Waterlogging</option><option value="salinity">Soil salinity</option><option value="biome">Natural vegetation</option><option value="productivity">Plant growth</option><option value="tree_cover">Tree cover</option></select></div><div class="map-frame"><canvas id="localMap" aria-label="1 km regional detail map"></canvas><div id="mapValue" class="map-value" aria-live="polite"></div></div><p id="layerNote" class="layer-note"></p><div id="flowLegend" class="flow-legend"><span>Flow (m³/s)</span><div><i style="height:1.5px;background:#62b9cb"></i>0.5–5</div><div><i style="height:2.3px;background:#68c9df"></i>5–50</div><div><i style="height:3.2px;background:#7adbe8"></i>50–500</div><div><i style="height:4.6px;background:#a4eef1"></i>500+</div></div></article>
+      <aside class="inspection-stack"><article class="panel facts-panel local-facts"><span class="scale">SELECTED 1 KM CELL</span><h3 id="localCellTitle">—</h3><dl id="localFacts"></dl></article><details class="panel audit"><summary>Refinement checks</summary><div id="validation">Select a location to inspect the refinement checks.</div><p>Each tile follows the shared terrain and water contract and hands on its parent's seasonal outflow. Lake levels are spill levels.</p></details></aside>
+    </section>
+  </main>
+  <script src="refinement.js?v=13"></script>
+</body>
+</html>

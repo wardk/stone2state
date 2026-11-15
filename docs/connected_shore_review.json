@@ -1,0 +1,153 @@
+{
+  "seed": 280880,
+  "radius_parent_tiles": 2,
+  "tile_size_km": 25,
+  "regions": [
+    {
+      "label": "Severe ocean: island",
+      "centre": [
+        387,
+        206
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "centre_dry_fraction": 0.0912,
+      "parent_productive_fraction": 0.9865770141323826,
+      "region_fine_dry_fraction": 0.024512,
+      "region_parent_land_fraction": 0.12,
+      "region_parent_ocean_count": 22,
+      "region_parent_lake_count": 0
+    },
+    {
+      "label": "Severe lake: inlet",
+      "centre": [
+        478,
+        303
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e",
+        "s"
+      ],
+      "centre_dry_fraction": 0.5104,
+      "parent_productive_fraction": 0.9596561004599191,
+      "region_fine_dry_fraction": 0.712448,
+      "region_parent_land_fraction": 0.76,
+      "region_parent_ocean_count": 0,
+      "region_parent_lake_count": 6
+    },
+    {
+      "label": "Severe ocean: coast",
+      "centre": [
+        255,
+        306
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e",
+        "s"
+      ],
+      "centre_dry_fraction": 0.5648,
+      "parent_productive_fraction": 0.946707066379942,
+      "region_fine_dry_fraction": 0.445248,
+      "region_parent_land_fraction": 0.52,
+      "region_parent_ocean_count": 12,
+      "region_parent_lake_count": 0
+    },
+    {
+      "label": "Severe lake: coast",
+      "centre": [
+        95,
+        276
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e",
+        "s"
+      ],
+      "centre_dry_fraction": 0.5744,
+      "parent_productive_fraction": 0.9506403290308251,
+      "region_fine_dry_fraction": 0.693504,
+      "region_parent_land_fraction": 0.76,
+      "region_parent_ocean_count": 0,
+      "region_parent_lake_count": 6
+    },
+    {
+      "label": "Near-area ocean shore",
+      "centre": [
+        374,
+        169
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "s"
+      ],
+      "centre_dry_fraction": 0.9456,
+      "parent_productive_fraction": 0.9584888212623104,
+      "region_fine_dry_fraction": 0.59872,
+      "region_parent_land_fraction": 0.64,
+      "region_parent_ocean_count": 9,
+      "region_parent_lake_count": 0
+    },
+    {
+      "label": "Near-area lake shore",
+      "centre": [
+        474,
+        310
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "w"
+      ],
+      "centre_dry_fraction": 0.9568,
+      "parent_productive_fraction": 0.9392796531787098,
+      "region_fine_dry_fraction": 0.683904,
+      "region_parent_land_fraction": 0.72,
+      "region_parent_ocean_count": 0,
+      "region_parent_lake_count": 7
+    },
+    {
+      "label": "Ocean-adjacent land",
+      "centre": [
+        161,
+        283
+      ],
+      "water_body": "ocean",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "centre_dry_fraction": 1.0,
+      "parent_productive_fraction": 0.982783712718333,
+      "region_fine_dry_fraction": 0.620416,
+      "region_parent_land_fraction": 0.68,
+      "region_parent_ocean_count": 8,
+      "region_parent_lake_count": 0
+    },
+    {
+      "label": "Lake-adjacent land",
+      "centre": [
+        324,
+        78
+      ],
+      "water_body": "lake",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "centre_dry_fraction": 1.0,
+      "parent_productive_fraction": 0.9455213755178262,
+      "region_fine_dry_fraction": 0.830976,
+      "region_parent_land_fraction": 0.88,
+      "region_parent_ocean_count": 0,
+      "region_parent_lake_count": 3
+    }
+  ]
+}

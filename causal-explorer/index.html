@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the world-independent causal model implemented by the Lithosphere simulation.">
+  <title>Lithosphere · Causal Model</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080d14'/%3E%3Cpath d='M6 22 12 10l5 8 4-6 5 10Z' fill='none' stroke='%235eead4' stroke-width='2.2' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='10' r='2.3' fill='%23fbbf24'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" aria-label="Lithosphere causal model explorer">
+      <span class="brand-mark" aria-hidden="true">⌁</span>
+      <div><strong>Lithosphere</strong><span>Causal model</span></div>
+    </div>
+    <div class="search-wrap">
+      <label class="sr-only" for="searchInput">Search the model</label>
+      <input id="searchInput" type="search" placeholder="Search nodes, fields, symbols…" autocomplete="off">
+      <kbd>/</kbd>
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+    <div class="atlas-meta"><span id="schemaVersion">schema —</span><span id="atlasCounts">Loading atlas…</span></div>
+  </header>
+
+  <main class="workspace">
+    <aside class="rail" aria-label="Model navigation">
+      <div class="rail-heading">
+        <div><span class="eyebrow">MODEL SCOPE</span><h1>Implemented systems</h1></div>
+        <button id="collapseAll" class="icon-button" title="Collapse to subsystem overview" aria-label="Collapse to subsystem overview">↟</button>
+      </div>
+      <nav id="subsystemNav" class="subsystem-nav" aria-label="Subsystems"></nav>
+      <details class="filters" open>
+        <summary>Filters <span id="filterCount"></span></summary>
+        <div class="filter-grid">
+          <label>Semantic type<select id="semanticFilter"><option value="">All types</option></select></label>
+          <label>Relation<select id="relationFilter"><option value="">All relations</option></select></label>
+          <label>Sign<select id="signFilter"><option value="">Any sign</option><option>positive</option><option>negative</option><option>none</option></select></label>
+          <label>Timescale<select id="timescaleFilter"><option value="">Any timescale</option></select></label>
+          <label>Execution<select id="determinismFilter"><option value="">Any execution</option><option value="deterministic">deterministic</option><option value="stochastic">stochastic</option></select></label>
+          <label>Scope<select id="scopeFilter"><option value="">Any scope</option><option value="direct">direct</option><option value="aggregate">aggregate</option><option value="feedback omission">feedback omission</option></select></label>
+          <label>Implementation<select id="implementationFilter"><option value="">Any status</option><option>implemented</option><option>declared</option><option>concept</option><option>planned</option><option>omitted</option></select></label>
+          <label>Verification<select id="verificationFilter"><option value="">Any status</option><option>contract_verified</option><option>behaviorally_tested</option><option>unverified</option><option>reviewed</option></select></label>
+          <label class="check-row"><input id="feedbackFilter" type="checkbox"> Feedback members only</label>
+        </div>
+        <button id="clearFilters" class="text-button">Clear filters</button>
+      </details>
+      <div class="legend" aria-label="Graph legend">
+        <span><i class="line positive"></i>positive</span><span><i class="line negative"></i>negative</span>
+        <span><i class="line neutral"></i>non-signed</span><span><i class="diamond"></i>gate</span>
+        <span><i class="line aggregate"></i>aggregate</span><span><i class="line omitted"></i>omitted</span>
+      </div>
+    </aside>
+
+    <section class="stage" aria-label="Causal graph">
+      <div class="stage-toolbar">
+        <div class="view-controls" role="group" aria-label="Neighborhood view">
+          <button class="view-button active" data-view="context">Context</button>
+          <button class="view-button" data-view="upstream-1">↑ 1 upstream</button>
+          <button class="view-button" data-view="upstream-2">↑ 2 upstream</button>
+          <button class="view-button" data-view="downstream-1">↓ 1 downstream</button>
+          <button class="view-button" data-view="downstream-2">↓ 2 downstream</button>
+          <button id="pathToggle" class="view-button">Find path</button>
+        </div>
+        <div class="overlay-controls">
+          <label><input id="statusOverlay" type="checkbox"> verification</label>
+          <label><input id="omissionOverlay" type="checkbox"> omissions</label>
+          <button id="zoomOut" class="icon-button" aria-label="Zoom out">−</button>
+          <button id="zoomIn" class="icon-button" aria-label="Zoom in">+</button>
+          <button id="resetView" class="icon-button wide" aria-label="Fit graph">Fit</button>
+        </div>
+      </div>
+      <div id="pathControls" class="path-controls" hidden>
+        <label>From<input id="pathFrom" list="nodeOptions" placeholder="Node name or ID"></label>
+        <span aria-hidden="true">→</span>
+        <label>To<input id="pathTo" list="nodeOptions" placeholder="Node name or ID"></label>
+        <button id="showPath">Show path</button>
+        <span id="pathMessage" role="status"></span>
+        <datalist id="nodeOptions"></datalist>
+      </div>
+      <div class="graph-shell">
+        <div id="graphEmpty" class="empty-state" hidden><strong>No claims match these filters.</strong><span>Clear a filter or return to the subsystem overview.</span></div>
+        <svg id="graph" role="group" aria-label="Interactive causal graph" tabindex="0">
+          <defs>
+            <marker id="arrow-positive" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#5eead4"/></marker>
+            <marker id="arrow-negative" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#f59e73"/></marker>
+            <marker id="arrow-neutral" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#718096"/></marker>
+            <marker id="arrow-omitted" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#d78cff"/></marker>
+            <marker id="arrow-gate" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#fbbf24"/></marker>
+          </defs>
+          <g id="viewport"><g id="edgesLayer"></g><g id="modifierLayer"></g><g id="nodesLayer"></g></g>
+        </svg>
+      </div>
+      <div class="stage-footer">
+        <span id="graphSummary">Preparing model…</span>
+        <span>Scroll to zoom · drag to pan · select any arrow</span>
+      </div>
+    </section>
+
+    <aside id="inspector" class="inspector" aria-live="polite">
+      <div class="inspector-empty">
+        <span class="inspector-glyph">↗</span>
+        <h2>Select a system, node, or relation</h2>
+        <p>The graph carries structure. This panel carries the implementation evidence and limitations behind each claim.</p>
+      </div>
+    </aside>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="model_atlas.js?v=1"></script>
+  <script src="app.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Generate and inspect the interconnected forces shaping a fictional world, from tectonics and climate to resources, population, and settlement.">
+  <title>Stone to State — From Bedrock to Civilization</title>
+  <link rel="stylesheet" href="style.css?v=overworld-naming-7">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="brand-mark">S</span><div><strong>Stone to State</strong><small>FROM BEDROCK TO CIVILIZATION</small></div></div>
+    <div class="world-meta" id="worldMeta">Loading world…</div>
+    <div class="view-switch" role="group" aria-label="Workspace view">
+      <button id="showMapView" class="active" type="button">Inspect</button>
+      <button id="showAtlasView" type="button">Trace model</button>
+      <button id="showCapacityView" type="button">Capacity</button>
+      <button id="showSettlementView" type="button">Settlement</button>
+    </div>
+    <a class="legacy-link" href="../frontend-legacy/">Legacy</a>
+    <a class="legacy-link" href="dossier/">The living sky ↗</a>
+    <a class="legacy-link" href="refinement.html">Refinement ↗</a>
+    <a class="legacy-link" href="regional.html">125 km view ↗</a>
+    <button id="resetView" class="quiet-button" type="button">Reset map</button>
+  </header>
+  <main>
+    <aside class="controls" aria-label="Map controls">
+      <div class="control-intro">
+        <p class="eyebrow">EVIDENCE LAYERS</p>
+        <strong>What do you want to inspect?</strong>
+        <label class="layer-search"><span class="sr-only">Search layers</span><input id="layerSearch" type="search" placeholder="Search 40+ layers…" autocomplete="off"></label>
+        <select id="layerCategory" class="layer-category" aria-label="Filter layer category">
+          <option value="all">All categories</option>
+          <option value="terrain">Landscape foundation</option>
+          <option value="climate">Climate</option>
+          <option value="water">Water</option>
+          <option value="soil">Surface &amp; soil</option>
+          <option value="ecology">Ecology &amp; food</option>
+          <option value="people">Population &amp; access</option>
+        </select>
+      </div>
+      <section>
+        <p class="eyebrow">PRIMARY LAYER</p>
+        <div class="segmented" role="group" aria-label="Primary map layer">
+          <button class="layer active" data-layer="elevation">Elevation</button>
+          <button class="layer" data-layer="base_elevation">Crust-related height</button>
+          <button class="layer" data-layer="tectonic_elevation">Plate-boundary height change</button>
+          <button class="layer" data-layer="regional_elevation">Broad elevation variation</button>
+          <button class="layer" data-layer="terrain_detail">Local terrain detail</button>
+          <button class="layer" data-layer="land">Land / ocean</button>
+          <button class="layer" data-layer="plates">Plates</button>
+          <button class="layer" data-layer="crust">Crust</button>
+          <button class="layer" data-layer="temperature">Temperature</button>
+          <button class="layer" data-layer="continentality">Distance from ocean (continentality)</button>
+          <button class="layer" data-layer="precipitation">Annual precipitation</button>
+          <button class="layer" data-layer="hydrology" data-search-aliases="hydrology discharge runoff perenniality secondary rivers smaller channels creeks estuaries river mouths">Rivers and flow</button>
+          <button class="layer" data-layer="floodplains">Floodplain habitat</button>
+          <button class="layer" data-layer="watersheds">Watersheds</button>
+          <button class="layer" data-layer="bedrock">Bedrock</button>
+          <button class="layer" data-layer="volcanism" data-search-aliases="volcano volcanic system magma">Volcanic systems</button>
+          <button class="layer" data-layer="hydrothermal" data-search-aliases="hot spring geothermal vent fault">Hydrothermal hotspots</button>
+          <button class="layer" data-layer="lithothermes_eligible" data-search-aliases="geothermal insect viable candidate">Lithothermes eligible sites</button>
+          <button class="layer" data-layer="lithothermes_range" data-search-aliases="geothermal insect continent connected">Lithothermes range</button>
+          <button class="layer" data-layer="lithothermes" data-search-aliases="geothermal insect colony">Lithothermes colonies</button>
+          <button class="layer" data-layer="glyptoryctes" data-search-aliases="giant geothermal predator">Glyptoryctes range</button>
+          <button class="layer" data-layer="resource" data-resource-id="abandoned_tower_aggregate" data-search-aliases="lithothermes arx mineralis rubble">Tower aggregate</button>
+          <button class="layer" data-layer="resource" data-resource-id="shed_lithothermes_plates" data-search-aliases="lithothermes chitin armour">Shed Lithothermes plates</button>
+          <button class="layer" data-layer="resource" data-resource-id="spent_cocoon_fibre" data-search-aliases="lithothermes silk">Spent cocoon fibre</button>
+          <p id="ecologyDataStatus" class="hint" role="status" hidden></p>
+          <button class="layer" data-layer="slope">Terrain slope</button>
+          <button class="layer" data-layer="parent_material" data-search-aliases="parent material soil parent material regolith alluvium colluvium sediment">Surface material</button>
+          <button class="layer" data-layer="soil">Soil class</button>
+          <button class="layer" data-layer="soil_depth">Soil depth</button>
+          <button class="layer" data-layer="fertility">Mineral fertility</button>
+          <button class="layer" data-layer="drainage">Soil drainage</button>
+          <button class="layer" data-layer="erosion">Erosion potential</button>
+          <button class="layer" data-layer="sediment">Sediment transport</button>
+          <button class="layer" data-layer="deposition">Deposition</button>
+          <button class="layer" data-layer="coarse_fragments">Coarse fragments</button>
+          <button class="layer" data-layer="soil_ph">Soil pH</button>
+          <button class="layer" data-layer="permeability">Soil permeability</button>
+          <button class="layer" data-layer="water_capacity">Soil water capacity</button>
+          <button class="layer" data-layer="waterlogging">Persistent waterlogging</button>
+          <button class="layer" data-layer="salinity">Soil salinity</button>
+          <button class="layer" data-layer="erosion_risk">Soil erosion risk</button>
+          <button class="layer" data-layer="seasonal_flood_exposure">Seasonal flood exposure</button>
+          <button class="layer" data-layer="carbon_capacity">Carbon storage capacity</button>
+          <button class="layer" data-layer="biome">Potential biome</button>
+          <button class="layer" data-layer="productivity">Productivity</button>
+          <button class="layer" data-layer="population_support">Population support</button>
+          <button class="layer" data-layer="freshwater_access">Freshwater access</button>
+          <button class="layer" data-layer="wagon_cost">Wagon travel difficulty</button>
+          <button class="layer" data-layer="local_catchments">Local catchments</button>
+          <button class="layer" data-layer="bulk_catchments">Bulk catchments</button>
+          <button class="layer" data-layer="unassigned_support">Unassigned support</button>
+        </div>
+      </section>
+      <section>
+        <p class="eyebrow">POTENTIAL GROSS YIELD</p>
+        <div class="segmented" role="group" aria-label="Food-production potential map layer">
+          <button class="layer" data-layer="food_grain">Grain</button>
+          <button class="layer" data-layer="food_pulses">Pulses</button>
+          <button class="layer" data-layer="food_roots">Roots</button>
+          <button class="layer" data-layer="food_fruit">Fruit</button>
+          <button class="layer layer-wide" data-layer="food_managed_leafy_browse_forage">Leafy browse / forage</button>
+        </div>
+        <div id="foodYieldLegend" class="yield-legend" hidden>
+          <div><span>0</span><span id="foodYieldLegendMax">Reference yield</span></div>
+        </div>
+        <p class="hint">Environmental potential in kg/ha/year, before land allocation or production losses.</p>
+      </section>
+      <section>
+        <p class="eyebrow">RESOURCE POTENTIAL</p>
+        <select id="resourceSelector" class="resource-selector" aria-label="Resource potential"></select>
+        <button id="resourceLayer" class="layer layer-wide" data-layer="resource" type="button">Show selected resource</button>
+        <div id="resourceLegend" class="resource-legend" hidden><div><span>Low opportunity</span><span>High opportunity</span></div></div>
+        <p id="geothermalResourceHint" class="hint" hidden></p>
+        <p class="hint">Comparative natural opportunity, not a reserve, discovery, or operating industry.</p>
+      </section>
+      <section>
+        <p class="eyebrow">OVERLAYS</p>
+        <label class="toggle"><input id="showCoastline" type="checkbox" checked><span></span>Coastline &amp; land/ocean tint</label>
+        <label class="toggle"><input id="showBoundaries" type="checkbox" checked><span></span>Plate boundaries</label>
+        <label class="toggle"><input id="showBoundaryTypes" type="checkbox" checked><span></span>Boundary types</label>
+        <label class="toggle"><input id="showGrid" type="checkbox"><span></span>Geology grid</label>
+        <label class="toggle"><input id="showWinds" type="checkbox"><span></span>Prevailing winds</label>
+        <label class="toggle"><input id="showRivers" type="checkbox" checked><span></span>Major rivers</label>
+        <label class="toggle"><input id="showLakes" type="checkbox" checked><span></span>Lakes</label>
+        <label class="toggle"><input id="showPlaceNames" type="checkbox" checked><span></span>Geographic names</label>
+        <p class="hint">Hover over a name to see its extent; click to pin it in the inspector. Click elsewhere or press Esc to clear. Names follow the generated shoreline. The display sea-level slider does not rename features.</p>
+        <label class="toggle"><input id="showPotentialConnections" type="checkbox"><span></span>Potential connections</label>
+        <label class="toggle"><input id="showCandidateCentres" type="checkbox"><span></span>Candidate centres</label>
+        <label class="toggle"><input id="showDevelopedLinks" type="checkbox"><span></span>High-activity links</label>
+        <label class="toggle"><input id="showOccupiedSettlements" type="checkbox" checked><span></span>Occupied settlements</label>
+        <p id="networkOverlayLegend" class="network-overlay-legend" hidden></p>
+      </section>
+      <section>
+        <div class="range-heading"><p class="eyebrow">DISPLAY SEA LEVEL</p><output id="seaOutput">0 m</output></div>
+        <input id="seaLevel" type="range" min="-1200" max="1800" step="50" value="0">
+        <div class="range-labels"><span>−1,200</span><span>+1,800 m</span></div>
+      </section>
+      <section>
+        <div class="range-heading"><p class="eyebrow">SEAM OFFSET</p><output id="seamOutput">0%</output></div>
+        <input id="seamOffset" type="range" min="0" max="100" step="1" value="0">
+        <p class="hint">Moves the visible seam only. The geology remains unchanged.</p>
+      </section>
+      <section class="legend">
+        <p class="eyebrow">BOUNDARY LEGEND</p>
+        <div><i class="convergent"></i>Convergent</div><div><i class="divergent"></i>Divergent</div>
+        <div><i class="transform"></i>Transform</div><div><i class="weak"></i>Weak / neutral</div>
+      </section>
+      <p id="mouseHelp" class="mouse-help">Drag to pan · Wheel to zoom · Click to inspect</p>
+    </aside>
+    <section class="map-shell" aria-label="Interactive geology map">
+      <div class="map-toolbar" aria-live="polite">
+        <div><span>ACTIVE EVIDENCE</span><strong id="activeLayerLabel">Elevation</strong></div>
+        <div class="resolution-badge"><span>MODEL RESOLUTION</span><strong id="resolutionLabel">25 × 25 km cells</strong></div>
+        <div class="map-tools" role="group" aria-label="Map tools">
+          <button id="openRefinement" type="button" title="Open the regional refinement inspector at the selected cell or map centre">1 km detail</button>
+          <button id="measureDistance" type="button" aria-pressed="false" title="Measure straight-line map distance">Measure</button>
+          <button id="sailingRouteTool" type="button" aria-pressed="false" title="Choose two coastal cells to inspect sailing routes">Sail route</button>
+        </div>
+        <button id="toggleControls" type="button" aria-label="Toggle layer catalogue">Layers</button>
+      </div>
+      <div id="measurementPanel" class="measurement-panel" role="status" hidden>
+        <div><span id="measurementEyebrow">DISTANCE TOOL</span><strong id="measurementValue">Choose a starting point</strong><small id="measurementDetail">Click anywhere on the map.</small></div>
+        <button id="clearMeasurement" type="button" aria-label="Clear measurement" title="Clear measurement">×</button>
+      </div>
+      <div id="sailingRoutePrompt" class="measurement-panel" role="status" hidden><div><span>SAILING ROUTE</span><strong id="sailingRoutePromptText">Choose a coastal departure cell</strong><small>Click two land cells beside the generated ocean. Drag to pan.</small></div><button id="clearSailingRoute" type="button" aria-label="Clear sailing route" title="Clear sailing route">×</button></div>
+      <div id="mapLegend" class="map-legend" aria-label="Active layer legend">
+        <div class="legend-heading"><span id="legendUnit">Elevation · metres</span><strong id="legendSelected">Select a cell</strong></div>
+        <div id="legendRampCaption" class="legend-ramp-caption" hidden>Land cells</div>
+        <div id="legendRamp" class="legend-ramp"></div>
+        <div class="legend-scale"><span id="legendMin">—</span><span id="legendMedian">world median —</span><span id="legendMax">—</span></div>
+        <div id="legendSecondary" class="legend-secondary" hidden>
+          <div class="legend-secondary-heading"><span>Ocean cells</span><small>same rainfall values · marine palette</small></div>
+          <div id="legendSecondaryRamp" class="legend-ramp"></div>
+        </div>
+      </div>
+      <div id="hoverReadout" class="hover-readout" hidden></div>
+      <div id="riverChooser" class="river-chooser" role="dialog" aria-label="Choose a river segment" hidden></div>
+      <div id="connectionChooser" class="river-chooser connection-chooser" role="dialog" aria-label="Choose a potential connection" hidden></div>
+      <canvas id="mapCanvas"></canvas>
+      <div id="atlasPanel" class="atlas-panel" hidden>
+        <div class="atlas-toolbar">
+          <div>
+            <p class="eyebrow">INFLUENCE &amp; PROVENANCE</p>
+            <h1>Trace the active result</h1>
+            <p class="atlas-context">Follow the selected cell’s value back through the rules and inputs that produced it.</p>
+          </div>
+          <div id="atlasFilters" class="atlas-filters" role="group" aria-label="Atlas subsystem"></div>
+        </div>
+        <div class="atlas-legend" aria-label="Relation legend">
+          <span><i class="flow"></i>contributes</span>
+          <span><i class="positive"></i>increases</span>
+          <span><i class="negative"></i>decreases</span>
+          <span><i class="rule"></i>rule / gate</span>
+        </div>
+        <div id="atlasGraph" class="atlas-graph" aria-label="Simulation dependency diagram"></div>
+        <article id="atlasDetail" class="atlas-detail" aria-live="polite"></article>
+      </div>
+      <div id="capacityPanel" class="capacity-panel" hidden>
+        <div class="capacity-toolbar">
+          <div>
+            <p class="eyebrow">FOOD-SUPPORTED POPULATION</p>
+            <h1>Carrying-capacity estimate</h1>
+            <p id="capacityCellLabel" class="capacity-cell-label">Select a world cell to begin.</p>
+          </div>
+          <button id="capacityChooseCell" class="quiet-button" type="button">Choose another cell</button>
+        </div>
+        <div class="capacity-controls" aria-label="Carrying-capacity assumptions">
+          <label>Species<select id="capacitySpecies"></select></label>
+          <label>Production scenario<select id="capacityScenario"></select></label>
+          <label>Technology<select id="capacityTechnology"></select></label>
+        </div>
+        <div id="capacityEmpty" class="capacity-empty">
+          <strong>No cell selected</strong>
+          <span>Choose a location in the World view, then return here for its estimate.</span>
+          <button id="capacitySelectCell" type="button">Open world map</button>
+        </div>
+        <div id="capacityResults" class="capacity-results" aria-live="polite" hidden>
+          <section class="capacity-summary">
+            <div class="capacity-headline">
+              <span>SUPPORTED POPULATION IN CELL</span>
+              <strong id="capacityPopulation">—</strong>
+              <small id="capacityPopulationDetail">—</small>
+            </div>
+            <div class="capacity-metric"><span>Density</span><strong id="capacityDensity">—</strong><small>people per usable land km²</small></div>
+            <div class="capacity-metric"><span>Limiting nutrient</span><strong id="capacityLimiting">—</strong><small id="capacityWarning">Food ceiling only</small></div>
+            <div class="capacity-metric"><span>Food labor</span><strong id="capacityLabor">—</strong><small>hours per supported person/year</small></div>
+          </section>
+          <section class="capacity-section">
+            <div class="capacity-section-heading"><div><p class="eyebrow">NUTRIENT CEILINGS</p><h2>What constrains this population</h2></div><span>Lowest positive requirement wins</span></div>
+            <div id="capacityNutrients" class="capacity-nutrients"></div>
+          </section>
+          <section class="capacity-section">
+            <div class="capacity-section-heading"><div><p class="eyebrow">PRODUCTION BREAKDOWN</p><h2>How the scenario uses this cell</h2></div><span id="capacityAllocatedLand">—</span></div>
+            <div id="capacityProduction" class="capacity-production"></div>
+          </section>
+          <section class="capacity-footnotes">
+            <div><p class="eyebrow">INTERPRETATION</p><p>This is a deterministic annual food ceiling under the selected assumptions, not an observed population.</p></div>
+            <div><p class="eyebrow">OMITTED CONSTRAINTS</p><p>Water, shelter, disease, conflict, trade, and non-food land use are not binding yet.</p></div>
+            <span id="capacityCalibration">Provisional fixture values</span>
+          </section>
+        </div>
+      </div>
+      <div id="settlementPanel" class="capacity-panel settlement-panel" hidden>
+        <div class="capacity-toolbar">
+          <div>
+            <p class="eyebrow">FIXED-COMPOSITION RESOURCE ACCOUNTING</p>
+            <h1>Settlement resource ledger</h1>
+            <p id="settlementCellLabel" class="capacity-cell-label">Select a world cell to begin.</p>
+          </div>
+          <button id="settlementChooseCell" class="quiet-button" type="button">Choose another cell</button>
+        </div>
+        <div class="capacity-controls settlement-controls" aria-label="Settlement assumptions">
+          <label>Production scenario<select id="settlementScenario"></select></label>
+          <label>Technology<select id="settlementTechnology"></select></label>
+          <div class="settlement-composition">
+            <div class="settlement-composition-heading">
+              <span>Population composition</span>
+              <div class="settlement-composition-actions">
+                <button id="settlementEqualMix" type="button">Equal split</button>
+                <button id="settlementResetMix" type="button">Reset</button>
+              </div>
+            </div>
+            <div id="settlementMixBar" class="settlement-mix-bar" role="img" aria-label="Population composition"></div>
+            <div id="settlementMix" class="settlement-mix"></div>
+            <small><span id="settlementMixTotal">100% total</span> · Editing one share automatically rebalances the unlocked folk.</small>
+          </div>
+        </div>
+        <div id="settlementEmpty" class="capacity-empty">
+          <strong>No cell selected</strong>
+          <span>Choose a terrestrial location in the World view, then return here to evaluate its shared resource ledger.</span>
+          <button id="settlementSelectCell" type="button">Open world map</button>
+        </div>
+        <div id="settlementResults" class="capacity-results" aria-live="polite" hidden>
+          <div id="settlementInvalid" class="settlement-invalid" hidden>Population shares must be nonnegative and total 100%.</div>
+          <section class="capacity-summary">
+            <div class="capacity-headline"><span>SUPPORTED SETTLEMENT</span><strong id="settlementPopulation">—</strong><small id="settlementPopulationDetail">—</small></div>
+            <div class="capacity-metric"><span>Binding constraints</span><strong id="settlementBinding">—</strong><small id="settlementWarning">Fixed proportions preserved</small></div>
+            <div class="capacity-metric"><span>Food utilization</span><strong id="settlementUtilization">—</strong><small>share of stored edible food allocated</small></div>
+            <div class="capacity-metric"><span>Active food labor</span><strong id="settlementLabor">—</strong><small>hours/person/year · 2,000-hour capacity</small></div>
+          </section>
+          <section class="capacity-section">
+            <div class="capacity-section-heading"><div><p class="eyebrow">SUPPORTED COMPOSITION</p><h2>Population by folk</h2></div><span>The evaluator never changes these shares</span></div>
+            <div id="settlementPopulationBySpecies" class="capacity-nutrients settlement-species"></div>
+          </section>
+          <section class="capacity-section">
+            <div class="capacity-section-heading"><div><p class="eyebrow">FOOD ALLOCATION</p><h2>Shared supply, allocation, and leftovers</h2></div><span id="settlementFoodSummary">—</span></div>
+            <div id="settlementFoods" class="settlement-table"></div>
+          </section>
+          <section class="capacity-section">
+            <div class="capacity-section-heading"><div><p class="eyebrow">RESOURCE FLOWS</p><h2>Where food comes from and what is lost</h2></div><span id="settlementResourceSummary">—</span></div>
+            <div id="settlementFlows" class="capacity-production"></div>
+          </section>
+          <section class="capacity-section settlement-diagnostics">
+            <div><p class="eyebrow">UNUSED LAND</p><dl id="settlementUnusedLand"></dl></div>
+            <div><p class="eyebrow">NAMED LOSSES</p><dl id="settlementLosses"></dl></div>
+            <div><p class="eyebrow">INTERPRETATION</p><p id="settlementInterpretation">—</p></div>
+          </section>
+          <section class="capacity-footnotes">
+            <div><p class="eyebrow">ACCOUNTING SCOPE</p><p>Annual, deterministic production with conserved aquatic access and a caller-selected folk composition.</p></div>
+            <div><p class="eyebrow">OMITTED CONSTRAINTS</p><p>Water, shelter, disease, conflict, trade, migration, prices, and non-food land use remain outside this ceiling.</p></div>
+            <span>Provisional fixture values</span>
+          </section>
+        </div>
+      </div>
+      <div class="map-status"><span id="cursorCoords">—</span><span id="zoomLabel">100%</span></div>
+      <div id="loading" class="loading"><strong>Building the world view</strong><span>Reading geological layers…</span></div>
+      <div id="error" class="error" hidden><strong>World data unavailable</strong><span>Run the generator, then serve this folder from the project root.</span></div>
+    </section>
+    <aside class="inspector" aria-label="Map selection inspector">
+      <div class="inspector-heading"><div><p id="selectionKindLabel" class="eyebrow">SELECTED CELL</p><h2 id="cellTitle">Select a location</h2></div><span class="live-dot"></span></div>
+      <div id="featureNames" class="feature-names" hidden></div>
+      <section id="sailingRouteDetails" class="sailing-route-details" aria-live="polite" hidden></section>
+      <div class="inspector-tabs" role="tablist" aria-label="Cell explanation">
+        <button class="active" type="button" role="tab" aria-selected="true" data-inspector-tab="summary">Summary</button>
+        <button type="button" role="tab" aria-selected="false" data-inspector-tab="causes">Why &amp; method</button>
+        <button type="button" role="tab" aria-selected="false" data-inspector-tab="raw">Data</button>
+      </div>
+      <p id="cellIntro" class="inspector-empty">Click any point on the map to examine its geology, climate, drainage, mineral soil, potential vegetation, and potential gross food yields. The model atlas will then show this cell’s values beside their causes.</p>
+      <div id="causesPanel" class="inspector-panel" hidden>
+        <div class="explain-empty"><strong>Select a world cell</strong><span>Its active result, direct causes, model rule, and limitations will appear here.</span></div>
+      </div>
+      <div id="rawPanel" class="inspector-panel" hidden>
+        <div class="explain-empty"><strong>No cell selected</strong><span>Raw exported fields will appear here without interpretation.</span></div>
+      </div>
+      <div id="riverDetails" class="river-details" hidden></div>
+      <div id="connectionDetails" class="connection-details" hidden></div>
+      <div id="centreDetails" class="connection-details" hidden></div>
+      <div id="cellDetails" hidden>
+        <div class="elevation-card"><span>MODELLED SURFACE HEIGHT</span><strong id="finalElevation">—</strong><small id="landState">—</small></div>
+        <dl>
+          <div><dt>World coordinates</dt><dd id="worldCoords"></dd></div>
+          <div><dt>Grid cell</dt><dd id="gridCoords"></dd></div>
+          <div><dt>Sea access</dt><dd id="sailingCoastAccess"></dd></div>
+          <div><dt>Plate</dt><dd id="plateId"></dd></div>
+          <div><dt>Plate motion</dt><dd id="plateMotion"></dd></div>
+          <div><dt>Crust</dt><dd id="crustType"></dd></div>
+        </dl>
+        <p class="eyebrow contribution-label">WHY THE SURFACE IS HERE</p>
+        <div class="contributions">
+          <div><span>Height set by crust type</span><strong id="baseElevation"></strong></div>
+          <div><span>Change near plate boundaries</span><strong id="tectonicEffect"></strong></div>
+          <div><span>Broad regional variation</span><strong id="regionalVariation"></strong></div>
+          <div><span>Local terrain detail</span><strong id="terrainDetail"></strong></div>
+        </div>
+        <p class="eyebrow contribution-label">TERRAIN AROUND THIS CELL</p>
+        <dl>
+          <div><dt>3×3 neighbourhood relief</dt><dd id="neighbourhoodRelief"></dd></div>
+          <div><dt>Steepest neighbouring descent</dt><dd id="steepestDescent"></dd></div>
+          <div><dt>Maximum coarse downhill slope</dt><dd id="coarseDownhillSlope"></dd></div>
+        </dl>
+        <div class="boundary-card"><span class="eyebrow">NEAREST MODELLED PLATE BOUNDARY</span><strong id="boundaryType"></strong><small id="boundaryPlates"></small></div>
+        <div class="climate-card">
+          <span id="climateCardLabel">COARSE CLIMATE</span><strong id="climateDescription">—</strong>
+          <small id="climateSummary">—</small>
+        </div>
+        <dl>
+          <div><dt>Latitude</dt><dd id="latitude"></dd></div>
+          <div><dt>Seasonal range</dt><dd id="temperatureRange"></dd></div>
+          <div><dt title="Approximate distance band derived from the exported continentality index; distances at the model limit or farther share the final band.">Distance from ocean</dt><dd id="continentality"></dd></div>
+          <div><dt>Prevailing wind</dt><dd id="prevailingWind"></dd></div>
+        </dl>
+        <p class="eyebrow contribution-label">TEMPERATURE CONTRIBUTIONS</p>
+        <div class="contributions">
+          <div><span>Latitude baseline</span><strong id="latitudeTemperature"></strong></div>
+          <div><span>Elevation</span><strong id="elevationCooling"></strong></div>
+          <div><span>Ocean warming / cooling</span><strong id="oceanModeration"></strong></div>
+        </div>
+        <p class="eyebrow contribution-label">PRECIPITATION CONTRIBUTIONS</p>
+        <div class="contributions">
+          <div><span>Ocean-sourced background precipitation</span><strong id="backgroundPrecipitation"></strong></div>
+          <div><span>Rain caused by rising terrain</span><strong id="orographicPrecipitation"></strong></div>
+        </div>
+        <div class="hydrology-card">
+          <span>COARSE HYDROLOGY</span><strong id="hydrologyFeature">—</strong>
+          <small id="hydrologySummary">—</small>
+        </div>
+        <dl>
+          <div><dt>Watershed</dt><dd id="watershedId"></dd></div>
+          <div><dt>Upstream area</dt><dd id="upstreamArea"></dd></div>
+          <div><dt>Annual mean water flow</dt><dd id="discharge"></dd></div>
+          <div><dt>Seasonal flow relative to annual mean</dt><dd id="seasonalFlowRegime"></dd></div>
+          <div><dt>Branching rank (stream order)</dt><dd id="streamOrder"></dd></div>
+          <div><dt>River fish entitlement</dt><dd id="riverFishingEntitlement"></dd></div>
+          <div><dt>Estimated smaller-river water area</dt><dd id="secondaryRiverHabitat"></dd></div>
+          <div><dt>Secondary fish entitlement</dt><dd id="secondaryFishingEntitlement"></dd></div>
+          <div><dt>Potential floodplain extent</dt><dd id="floodplainHabitat"></dd></div>
+          <div><dt>Floodplain annual flooded area-time</dt><dd id="floodplainInundation"></dd></div>
+          <div><dt>Floodplain fish entitlement</dt><dd id="floodplainFishingEntitlement"></dd></div>
+          <div><dt>River-mouth habitat</dt><dd id="estuaryHabitat"></dd></div>
+          <div><dt>River-mouth fish entitlement</dt><dd id="estuaryFishingEntitlement"></dd></div>
+          <div><dt>Water entering runoff here</dt><dd id="localRunoff"></dd></div>
+          <div><dt>Downstream cell</dt><dd id="downstreamCell"></dd></div>
+        </dl>
+        <div class="geology-card">
+          <span>LANDSCAPE FOUNDATION · BEDROCK</span><strong id="lithologyName">—</strong>
+          <small id="geologySummary">—</small>
+        </div>
+        <dl>
+          <div><dt>Province</dt><dd id="geologyProvince"></dd></div>
+          <div><dt>Province origin</dt><dd id="provinceOrigin"></dd></div>
+          <div><dt>Formation age</dt><dd id="provinceAge"></dd></div>
+          <div><dt>Tectonic setting</dt><dd id="tectonicSetting"></dd></div>
+          <div><dt>Hardness / weatherability</dt><dd id="rockProperties"></dd></div>
+          <div><dt>Volcanic system potential</dt><dd id="volcanicPotential"></dd></div>
+          <div><dt>Hydrothermal potential</dt><dd id="hydrothermalPotential"></dd></div>
+          <div><dt>Heat / recharge / circulation</dt><dd id="hydrothermalCauses"></dd></div>
+          <div><dt>Candidate sites in cell</dt><dd id="geologicalSites"></dd></div>
+          <div><dt>Lithothermes selection</dt><dd id="lithothermesSite"></dd></div>
+        </dl>
+        <div class="soil-card"><span>SURFACE &amp; SOIL · AFTER HYDROLOGY</span></div>
+        <dl>
+          <div><dt>Surface material <span class="muted-term">(soil parent material)</span></dt><dd id="parentMaterial"></dd></div>
+          <div><dt>Floodplain soil influence</dt><dd id="floodplainSoilInfluence"></dd></div>
+          <div><dt>Erosion / deposition</dt><dd id="surfaceProcesses"></dd></div>
+          <div><dt>Incoming sediment index</dt><dd id="sedimentFlux"></dd></div>
+        </dl>
+        <div class="soil-card">
+          <span>MINERAL SOIL</span><strong id="soilClass">—</strong>
+          <small id="soilSummary">—</small>
+        </div>
+        <dl>
+          <div><dt>Texture</dt><dd id="soilTexture"></dd></div>
+          <div><dt>Coarse fragments</dt><dd id="soilCoarseFragments"></dd></div>
+          <div><dt>Permeability</dt><dd id="soilPermeability"></dd></div>
+          <div><dt>Soil erosion risk</dt><dd id="soilErosionRisk"></dd></div>
+          <div><dt>Mineral fertility</dt><dd id="soilFertility"></dd></div>
+          <div><dt>Drainage</dt><dd id="soilDrainage"></dd></div>
+          <div><dt>Water capacity</dt><dd id="soilWaterCapacity"></dd></div>
+          <div><dt>Waterlogging / salinity</dt><dd id="soilWaterStress"></dd></div>
+          <div><dt>Seasonal flood exposure</dt><dd id="seasonalFloodExposure"></dd></div>
+          <div><dt>Carbon storage capacity</dt><dd id="carbonCapacity"></dd></div>
+        </dl>
+        <div class="vegetation-card">
+          <span>POTENTIAL NATURAL VEGETATION</span><strong id="biomeName">—</strong>
+          <small id="vegetationSummary">—</small>
+        </div>
+        <section class="species-card" aria-label="Species inspector">
+          <span class="species-eyebrow">BIOME HIERARCHY &amp; SPECIES</span>
+          <strong id="biomeSubtype">—</strong>
+          <small id="biomeHabitats">—</small>
+          <small id="biomeIndicators">—</small>
+          <div class="species-controls">
+            <label>Realm <select id="speciesRealm"><option value="UNASSIGNED">Unassigned · all realms</option><option value="REALM_MAIN_A">Continental heartland</option><option value="REALM_MAIN_B">Tropical mainland</option><option value="REALM_TROP_ISO">Isolated tropical land</option><option value="REALM_ANCIENT_ISO">Ancient isolated land</option><option value="REALM_VOLCANIC_ARC">Volcanic arc</option></select></label>
+            <label>Guild <select id="speciesGuild"><option value="ALL">All guilds</option></select></label>
+            <label class="species-search">Search <input id="speciesSearch" type="search" placeholder="Name, role, tag"></label>
+          </div>
+          <p id="speciesCount" class="species-count">Loading species catalogue…</p>
+          <div id="speciesResults" class="species-results"></div>
+          <p class="species-scope">Climate-screened candidates ranked by broad habitat evidence. Realm is a scenario choice; local niches, food webs, presence, and abundance remain unresolved.</p>
+        </section>
+        <dl>
+          <div><dt>Growing season</dt><dd id="growingSeason"></dd></div>
+          <div><dt>Plant resources</dt><dd id="plantResources"></dd></div>
+          <div><dt>Growth-form cover</dt><dd id="growthFormCover"></dd></div>
+          <div><dt>Potential biomass</dt><dd id="potentialBiomass"></dd></div>
+          <div><dt>Flammability</dt><dd id="flammability"></dd></div>
+        </dl>
+        <div class="food-potential-card">
+          <span>POTENTIAL GROSS FOOD YIELD</span><strong>Environmental potential</strong>
+          <small id="foodPotentialSummary">—</small>
+        </div>
+        <div id="foodPotentialCategories" class="food-potential-categories"></div>
+        <p class="food-potential-scope">Potential per compatible hectare. Carrying capacity also applies deterministic field, wet-ground, upland, and orchard land fractions. Natural vegetation biomass is not used as crop yield.</p>
+        <div class="resource-potential-card">
+          <span>SELECTED RESOURCE POTENTIAL</span><strong id="resourcePotentialName">—</strong>
+          <small id="resourcePotentialValue">—</small>
+        </div>
+        <dl>
+          <div><dt>Interpretation</dt><dd id="resourceInterpretation"></dd></div>
+          <div><dt>Model formula (before variation)</dt><dd id="resourceCauses"></dd></div>
+          <div><dt>Natural accessibility</dt><dd id="resourceAccessibility"></dd></div>
+          <div><dt>Exceptional influence</dt><dd id="resourceExceptional"></dd></div>
+          <div><dt>Known omissions</dt><dd id="resourceOmissions"></dd></div>
+        </dl>
+      </div>
+    </aside>
+  </main>
+  <script src="world_columns.js?v=1"></script>
+  <script src="sailing.js?v=1"></script>
+  <script src="species_inspector.js?v=1"></script>
+  <script src="app.js?v=refinement-navigation-1"></script>
+</body>
+</html>

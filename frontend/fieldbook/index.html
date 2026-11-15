@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the places, living stories, and modelled evidence of Stone to State.">
+  <title>Fieldbook · Stone to State</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="identity"><span class="seal" aria-hidden="true">S</span><div><strong>Stone to State</strong><small>FIELD<span>BOOK</span></small></div></div>
+    <nav class="primary-nav" aria-label="Fieldbook"><button class="active" data-view="explore" type="button">Explore</button><button data-view="guide" type="button">Field guide</button><button data-view="model" type="button">Model</button></nav>
+    <div class="header-end"><span id="worldIdentity">Opening world…</span><a href="../" title="Current world inspector">Current viewer ↗</a></div>
+  </header>
+  <main>
+    <section id="exploreView" class="explore-view" aria-label="Explore the world">
+      <div class="map-frame">
+        <canvas id="worldMap" aria-label="Interactive world map. Use the place list to select places with a keyboard."></canvas>
+        <div class="map-topbar">
+          <div class="map-menu-group">
+            <button id="layersButton" class="map-button" type="button" aria-expanded="false" aria-controls="layersMenu">Layers <span aria-hidden="true">▾</span></button>
+            <button id="overlaysButton" class="map-button" type="button" aria-expanded="false" aria-controls="overlaysMenu">Overlays <span aria-hidden="true">▾</span></button>
+          </div>
+          <button id="resetMap" class="map-button quiet" type="button">Reset map</button>
+        </div>
+        <div id="layersMenu" class="map-menu layers-menu" hidden>
+          <label for="layerSearch">Find an evidence layer</label><input id="layerSearch" type="search" placeholder="Search layers…" autocomplete="off">
+          <div id="layerOptions" class="layer-options" role="group" aria-label="Evidence layer"></div>
+        </div>
+        <div id="overlaysMenu" class="map-menu overlays-menu" hidden>
+          <label><input id="showNames" type="checkbox" checked> Place names</label>
+          <label><input id="showRivers" type="checkbox" checked> Major rivers</label>
+          <label><input id="showSettlements" type="checkbox" checked> Modelled population centres</label>
+          <label><input id="showEcology" type="checkbox"> Living Sky places</label>
+          <label><input id="showGeology" type="checkbox"> Volcanoes and hydrothermal sites</label>
+          <label><input id="showCoast" type="checkbox" checked> Coastline</label>
+          <label><input id="showGrid" type="checkbox"> Cell grid</label>
+        </div>
+        <div class="map-bottom"><div class="map-legend"><span id="layerCaption">ELEVATION</span><strong id="layerScale">Sea · lowland · highland</strong><div id="atlasKey" class="atlas-key"><span><i class="river-key"></i> Major river</span><span><i class="centre-key"></i> Modelled centre</span></div></div><span id="mapHint">Drag to move · Scroll to zoom · Select a place</span></div>
+        <div id="mapLoading" class="map-message" role="status"><strong>Opening the fieldbook</strong><span>Reading map and place data…</span></div>
+        <div id="mapError" class="map-message error" hidden><strong>Map data unavailable</strong><span id="mapErrorDetail">Generate the world, then reload Fieldbook.</span><button id="retryLoad" type="button">Try again</button></div>
+      </div>
+      <aside id="placePanel" class="place-panel" aria-label="Selected place">
+        <div class="panel-grip" aria-hidden="true"></div>
+        <div class="panel-heading"><div><p class="eyebrow" id="placeKind">YOUR WORLD</p><h1 id="placeTitle">Choose a place</h1></div><div class="sheet-actions"><button id="expandPanel" class="icon-button" type="button" aria-label="Expand place panel" hidden>↑</button><button id="closePanel" class="icon-button" type="button" aria-label="Collapse place panel">−</button></div></div>
+        <p id="placeLead" class="place-lead">Select a location on the map or choose one from the place list.</p>
+        <div class="place-picker"><label for="placeSearch">Find a place or geological site</label><input id="placeSearch" type="search" placeholder="Search places…" autocomplete="off"><div id="placeResults" class="place-results" aria-label="Matching places"></div></div>
+        <div class="panel-tabs" role="tablist" aria-label="Place details"><button class="active" data-panel-tab="overview" role="tab" aria-selected="true" type="button">Overview</button><button data-panel-tab="stories" role="tab" aria-selected="false" type="button">Stories</button><button data-panel-tab="data" role="tab" aria-selected="false" type="button">Data</button></div>
+        <div id="overviewPanel" class="panel-content" role="tabpanel"></div>
+        <div id="storiesPanel" class="panel-content" role="tabpanel" hidden></div>
+        <div id="dataPanel" class="panel-content" role="tabpanel" hidden></div>
+      </aside>
+    </section>
+    <section id="guideView" class="page-view guide-view" aria-label="Field guide" hidden>
+      <div class="page-heading"><p class="eyebrow">FIELD GUIDE · THE LIVING SKY</p><h1>Lives shaped by<br><em>the landscape.</em></h1><p>Three related creatures, and the places in this generated world that may support them.</p></div>
+      <div id="guideCards" class="guide-cards"></div>
+      <div id="guideEntry" class="guide-entry"></div>
+    </section>
+    <section id="modelView" class="page-view model-view" aria-label="Model explanation" hidden>
+      <div class="page-heading"><p class="eyebrow">MODEL &amp; EVIDENCE</p><h1>Why does this place<br><em>look this way?</em></h1><p id="modelContext">Select a place or map cell to trace its evidence.</p></div>
+      <div class="model-layout"><div><label for="modelNodeSearch">Find a model result</label><input id="modelNodeSearch" type="search" placeholder="Search the model…"><div id="modelNodeList" class="model-node-list"></div></div><article id="modelDetail" class="model-detail"></article></div>
+    </section>
+  </main>
+  <dialog id="imageDialog"><button id="closeImage" type="button" aria-label="Close illustration">Close ×</button><img id="dialogImage" alt=""><p id="dialogCaption"></p></dialog>
+</body>
+</html>

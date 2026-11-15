@@ -1,0 +1,45 @@
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const world = JSON.parse(fs.readFileSync('output/world.json', 'utf8'));
+require("../frontend/world_columns.js").expand(world);
+const source = fs.readFileSync('frontend/app.js', 'utf8');
+const panel = {innerHTML: ''};
+const context = vm.createContext({state: {world, layer: 'hydrology'}, $: () => panel,
+  compactNumber: (v, n) => Number(v).toFixed(n), escapeHtml: v => String(v)});
+vm.runInContext(source.slice(source.indexOf('function modelOcean('), source.indexOf('function modelLand(')), context);
+vm.runInContext(source.slice(source.indexOf('function rule('), source.indexOf('function oppositeCompass(')), context);
+vm.runInContext(source.slice(source.indexOf('function flowReliabilityText('), source.indexOf('function renderPrecipitationExplanation(')), context);
+const c = world.cell_columns;
+const cell = i => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v[i]]));
+const node = world.model_atlas.nodes.find(n => n.id === 'hydrology.discharge');
+const ocean = c.elevation_m.findIndex(v => v < world.sea_level_m);
+const major = c.river_segment_id.findIndex(v => v >= 0);
+const lake = c.lake_id.findIndex(v => v >= 0);
+const absent = c.river_segment_id.findIndex((v, i) => v < 0 && c.lake_id[i] < 0 && c.elevation_m[i] >= world.sea_level_m);
+for (const i of [ocean, major, lake, absent]) {
+  context.cell = cell(i); context.node = node;
+  vm.runInContext('renderHydrologyExplanation(cell,node)', context);
+  assert(!panel.innerHTML.includes('undefined'));
+  assert(panel.innerHTML.includes('WHY HERE'));
+  assert(panel.innerHTML.includes('<details'));
+  if (i === ocean) assert(panel.innerHTML.includes('flow is not calculated'));
+  if (i === lake) assert(panel.innerHTML.includes('excluded from river centerlines'));
+  if (i === absent) assert(panel.innerHTML.includes('does not mean a dry landscape'));
+  assert(panel.innerHTML.includes(`divided by ${world.rule_parameters['hydrology.days_per_year'].value} days`));
+}
+context.cell = {...cell(absent), annual_precipitation_mm: 0, discharge_m3_s: 0, local_runoff_mm: 0, seasonal_discharge_m3_s: [0,0,0,0], high_flow_ratio: 0, low_flow_ratio: 0, perenniality_index: 0};
+vm.runInContext('renderHydrologyExplanation(cell,node)', context);
+assert(panel.innerHTML.includes('No water flow is estimated'));
+assert(panel.innerHTML.includes('no useful reference'));
+context.cell = {...cell(absent), downstream_x: -1, downstream_y: -1};
+vm.runInContext('renderHydrologyExplanation(cell,node)', context);
+assert(panel.innerHTML.includes('terminal outlet; it has no downstream cell'));
+context.cell = {...cell(major), perenniality_index: 1};
+vm.runInContext('renderHydrologyExplanation(cell,node,true)', context);
+assert(panel.innerHTML.includes('Mapped major river · segment'));
+assert(panel.innerHTML.includes('1.00 / 1 score (at ceiling)'));
+context.state.layer = 'watersheds';
+vm.runInContext('renderHydrologyExplanation(cell,node)', context);
+assert(panel.innerHTML.includes('Land draining to a shared outlet'));
+console.log('Hydrology rendering checks passed: major, absent, lake, ocean, synthetic zero, terminal outlet, capped reliability, watershed, selected river.');

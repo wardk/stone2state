@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Network development experiment</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#111b24;color:#e6edf1}body{margin:0;padding:24px;max-width:1700px;margin:auto}h1{font-size:25px;margin:0 0 8px}p{color:#bac9d1;line-height:1.5}header{max-width:1000px}.controls{display:flex;align-items:center;flex-wrap:wrap;gap:20px;background:#1b2a36;padding:15px;border-radius:8px;margin:20px 0}.controls label{display:flex;align-items:center;gap:8px}select{background:#243746;color:inherit;padding:7px;border:1px solid #526472;border-radius:5px}.maps{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{background:#182630;border:1px solid #334551;border-radius:8px;overflow:hidden}.panel h2{font-size:16px;margin:12px 16px}.panel canvas{width:100%;display:block;cursor:crosshair}.caption{padding:0 16px;font-size:13px}.stats{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.stat{background:#1b2a36;padding:12px 18px;border-radius:7px}.stat b{font-size:20px;display:block}.detail{background:#1b2a36;border-radius:8px;padding:18px;min-height:85px}.legend{font-size:13px;color:#c4d2d8}.swatch{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:middle}.notes{font-size:13px;max-width:1100px}button{background:#243746;color:inherit;border:1px solid #526472;border-radius:5px;padding:7px;cursor:pointer}@media(max-width:900px){.maps{grid-template-columns:1fr}body{padding:12px}}
+</style>
+<header><h1>Can local networks reinforce wider development?</h1><p>The left map shows local integration alone. The right adds exchange between clusters and gradual investment in their connecting corridors. Select a centre to inspect its cluster. These are experimental development opportunities, not simulated historical populations or commodity trade.</p></header>
+<div class="controls"><label>Development round <input id="round" type="range" min="0" value="0"><b id="roundLabel">0</b></label><label>Colour <select id="colour"><option value="uplift">Gain from exchange</option><option value="occupation">Support occupation</option><option value="cluster">Local cluster identity</option></select></label><label><input id="routes" type="checkbox" checked>Used exchange corridors</label><label><input id="local" type="checkbox">Local links</label><button id="clear">Clear selection</button><span id="seed"></span></div>
+<div class="legend" id="legend"></div><div class="stats" id="stats"></div>
+<div class="maps"><section class="panel"><h2>Local integration</h2><canvas id="before"></canvas><p class="caption">Same source support, candidates, and clusters as the right map.</p></section><section class="panel"><h2>Local + wider exchange</h2><canvas id="after"></canvas><p class="caption">Centre area reflects occupied support proxy. Corridor width reflects exchange opportunity served.</p></section></div>
+<p class="legend">Ocean: dark blue · lakes: blue · unassigned land: grey. Map colours show the centre network serving a district; rural support remains explicit.</p>
+<div class="detail" id="detail">Select a centre on either map for its network evidence.</div>
+<div class="notes"><p>Development is the fraction of a district's support associated with occupation in this scenario, including its hinterland. Circle sizes do not represent urban populations. Exchange can raise this fraction but never raises the physical support ceiling.</p><ul id="limits"></ul></div>
+<script src="data.js"></script><script>
+const D=window.NETWORK_EXPERIMENT;
+const $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString(), pct=n=>(100*n).toFixed(1)+'%';
+let selected=-1;
+$('round').max=D.history.length-1;$('round').value=D.history.length-1;
+$('seed').textContent=`World ${D.world_seed} · development ${D.config.development_seed} · ${D.grid_width} × ${D.grid_height}`;
+for(const text of D.limitations){const li=document.createElement('li');li.textContent=text;$('limits').append(li)}
+function identity(k){return `hsl(${(k*137.508)%360},55%,57%)`}
+function heat(v){v=Math.max(0,Math.min(1,v));return `rgb(${Math.round(54+193*v)},${Math.round(83+105*v)},${Math.round(103-53*v)})`}
+function nodeColour(i,state){const mode=$('colour').value;return mode==='cluster'?identity(D.cluster_of[i]):heat(mode==='uplift'?(state.occupation[i]-D.baseline[i])/.25:state.occupation[i]/.8)}
+function draw(canvas,state,exchange){
+ const ctx=canvas.getContext('2d');const w=900,h=Math.round(w*D.height_km/D.width_km);canvas.width=w;canvas.height=h;
+ const sx=w/D.width_km,sy=h/D.height_km,cw=w/D.grid_width,ch=h/D.grid_height;
+ for(let y=0;y<D.grid_height;y++)for(let x=0;x<D.grid_width;x++){
+  const k=y*D.grid_width+x,i=D.owners[k],surface=D.surface[k];
+  ctx.fillStyle=surface===0?'#102f43':surface===1?'#24566b':i<0?'#414b4d':nodeColour(i,state);
+  ctx.globalAlpha=surface===2&&i>=0?.38+.45*D.assigned_fraction[k]:1;ctx.fillRect(x*cw,y*ch,cw+.5,ch+.5);
+ }ctx.globalAlpha=1;
+ function corridor(link,color,width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();let last=null;for(const [x,y] of link.path){const p=[(x+.5)*cw,(y+.5)*ch];if(last&&Math.abs(p[0]-last[0])<w/2)ctx.lineTo(...p);else ctx.moveTo(...p);last=p}ctx.stroke()}
+ if($('local').checked)D.links.forEach(l=>{if(D.cluster_of[l.a]===D.cluster_of[l.b])corridor(l,'#ccd6d755',.8)});
+ if(exchange&&$('routes').checked){const maximum=Math.max(1,...state.edge_exchange);D.links.forEach((l,e)=>{if(state.edge_exchange[e]>0)corridor(l,l.mode==='pack'?'#ffe9a2':'#65d6e7',.8+4*Math.sqrt(state.edge_exchange[e]/maximum))})}
+ const scale=Math.max(1,...D.support.map((v,i)=>v*D.history.at(-1).occupation[i]));
+ D.candidates.forEach((c,i)=>{const radius=2+11*Math.sqrt(D.support[i]*state.occupation[i]/scale);ctx.beginPath();ctx.arc(c.x*sx,c.y*sy,radius,0,Math.PI*2);ctx.fillStyle=nodeColour(i,state);ctx.fill();ctx.strokeStyle=i===selected?'#fff':selected>=0&&D.cluster_of[i]===D.cluster_of[selected]?'#fff9':'#0e1b24';ctx.lineWidth=i===selected?3:1.3;ctx.stroke()});
+}
+function detail(state){if(selected<0){$('detail').textContent='Select a centre on either map for its network evidence.';return}
+ const i=selected,k=D.cluster_of[i],c=D.clusters[k],candidate=D.candidates[i],members=c.members;
+ const trades=state.trades.filter(t=>t.a===k||t.b===k).sort((a,b)=>b.benefit-a.benefit);
+ const names=trades.map(t=>`cluster ${t.a===k?t.b:t.a} (${t.cost.toFixed(0)} generalized freight-hours; resource contrast ${t.contrast.toFixed(3)})`).join('; ')||'none this round';
+ $('detail').replaceChildren();
+ for(const text of [`Centre ${i} · local cluster ${k} · ${members.length} member${members.length===1?'':'s'}`,
+ `District support: ${fmt(D.support[i])}; occupation: ${pct(D.baseline[i])} → ${pct(state.occupation[i])}; associated population proxy: ${fmt(D.support[i]*state.occupation[i])}.`,
+ `Cluster support: ${fmt(c.support)}. Exchanges: ${names}.`,
+ `Resource opportunity profile: ${D.resources.map((r,j)=>r.replaceAll('_',' ')+': '+c.profile[j].toFixed(2)).join(' · ')}.`,
+ `Geographic reasons: ${candidate.reasons.join(', ')}.`]){const p=document.createElement('p');p.textContent=text;$('detail').append(p)}
+}
+function render(){const r=Number($('round').value),state=D.history[r];$('roundLabel').textContent=r;
+ $('legend').textContent=$('colour').value==='cluster'?'Colours identify local clusters; singleton candidates remain visible.':$('colour').value==='uplift'?'Gain scale: muted blue = no gain; gold = +25 percentage points or more.':'Occupation scale: muted blue = 0%; gold = 80%.';
+ const base=D.support.reduce((s,v,i)=>s+v*D.baseline[i],0),now=D.support.reduce((s,v,i)=>s+v*state.occupation[i],0);
+ $('stats').replaceChildren();for(const [value,label] of [[D.candidates.length,'candidate centres'],[D.clusters.filter(c=>c.members.length>1).length,'clusters with several centres'],[state.trades.length,'cluster exchanges'],[pct((now-base)/Math.max(base,1)),'occupation proxy gain'],[pct(D.metrics.assigned_support/Math.max(D.metrics.total_support,1)),'support in routed hinterlands']]){const box=document.createElement('div');box.className='stat';const b=document.createElement('b');b.textContent=value;box.append(b,document.createTextNode(label));$('stats').append(box)}
+ draw($('before'),D.history[0],false);draw($('after'),state,true);detail(state);
+}
+for(const id of ['round','colour','routes','local'])$(id).addEventListener('input',render);
+$('clear').addEventListener('click',()=>{selected=-1;render()});
+for(const id of ['before','after'])$(id).addEventListener('click',event=>{const rect=$(id).getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*D.width_km,y=(event.clientY-rect.top)/rect.height*D.height_km;let best=Infinity;selected=-1;D.candidates.forEach((c,i)=>{const dx=Math.min(Math.abs(c.x-x),D.width_km-Math.abs(c.x-x)),distance=Math.hypot(dx,c.y-y);if(distance<best){best=distance;selected=i}});if(best>D.width_km*25/rect.width)selected=-1;render()});
+render();
+</script></html>

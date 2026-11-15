@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An illustrated field guide to the Dracotheuthis and Arx Mineralis: airborne giants, predators, mistfalcons, and geothermal tower colonies.">
+  <title>The Living Sky — A Dracotheuthis Field Guide</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="additions.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="#top"><span class="seal" aria-hidden="true">D.</span> THE DRACOTHEUTHIS DOSSIER</a>
+    <nav aria-label="Main navigation"><a href="#creatures">The creatures</a><a href="#atlas">Their world</a><a href="#alongside">Living alongside</a><a class="back-link" href="../">World inspector ↗</a></nav>
+  </header>
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy"><p class="eyebrow">NATURAL HISTORIES · c. 1750–1800</p>
+        <h1>The living<br><em>sky.</em></h1>
+        <p class="lede">Above the mist forests, a world drifts past.</p>
+        <p>Giants follow the moisture. Predators ride the rising air. On a moving island of keratin, a small falcon makes its home.</p>
+        <a class="button" href="#atlas">Explore their world <span aria-hidden="true">↗</span></a>
+        <p class="hero-note">A fictional natural history, rooted in your generated landscape.</p>
+      </div>
+      <figure class="hero-plate"><button class="plate-button" type="button" data-plate="giant" aria-label="Enlarge the Giganticus illustration"><img src="../../creative_input/ChatGPT-afbeelding 31 okt 2026, 12_29_04.png" alt="Antique anatomical plate of Dracotheuthis giganticus, with a fan of feeding membranes and a cutaway of its buoyant body." fetchpriority="high"></button><figcaption><span>PLATE XXV</span> Dracotheuthis giganticus <span>Click to enlarge ↗</span></figcaption></figure>
+    </section>
+
+    <section class="relationships" aria-label="Ecological relationships">
+      <p><span>01 / THE GIANT</span> A drifting habitat</p><div aria-hidden="true">↔</div><p><span>02 / THE MISTFALCON</span> A watchful companion</p><div aria-hidden="true">↔</div><p><span>03 / THE PREDATOR</span> An intelligent hunter</p>
+    </section>
+
+    <section id="creatures" class="creature-section section-space">
+      <div class="section-heading"><div><p class="eyebrow">I. THE CREATURES</p><h2>Four lives.<br><em>One shared world.</em></h2></div><p>Each creature has a place, a set of needs, and a life entangled with others.</p></div>
+      <div class="species-tabs" role="tablist" aria-label="Creature profiles">
+        <button id="tab-giant" role="tab" aria-controls="creature-panel" aria-selected="false" tabindex="-1" data-species="giant">The giant <i>Giganticus</i></button>
+        <button id="tab-raptor" role="tab" aria-controls="creature-panel" aria-selected="true" data-species="raptor">The aerial hunter <i>Aeroraptor</i></button>
+        <button id="tab-falcon" role="tab" aria-controls="creature-panel" aria-selected="false" tabindex="-1" data-species="falcon">The mistfalcon <i>Mistvalk</i></button>
+        <button id="tab-arx" role="tab" aria-controls="creature-panel" aria-selected="false" tabindex="-1" data-species="arx">The white towers <i>Arx Mineralis</i></button>
+      </div>
+      <div id="creature-panel" class="creature-panel" role="tabpanel" aria-labelledby="tab-raptor" tabindex="0">
+        <figure><button id="profile-plate" class="plate-button" type="button" data-plate="raptor" aria-label="Enlarge the Aeroraptor illustration"><img id="profile-image" src="../../creative_input/ChatGPT-afbeelding 31 okt 2026, 12_29_36.png" alt="Engraved anatomical study of the Aeroraptor, showing its raptorial tentacles and internal organs." loading="lazy"></button></figure>
+        <div class="profile-copy"><p id="profile-kicker" class="eyebrow">THE AERIAL HUNTER</p><h3 id="profile-name">Dracotheuthis<br><em>aeroraptor</em></h3><p id="profile-description">An intelligent, social predator of warm uplands and rugged country. Its pods pass hunting traditions from one generation to the next.</p><dl id="profile-facts"><div><dt>Landscape</dt><dd>Warm plateaus, canyons, and rocky slopes</dd></div><div><dt>Food</dt><dd>Wild aerial herbivores and ground herds</dd></div><div><dt>Relationship</dt><dd>Healthy adult giants are usually left alone</dd></div></dl><button id="profile-explore" class="text-button" type="button">Find its territories <span aria-hidden="true">↗</span></button></div>
+      </div>
+    </section>
+
+    <section id="atlas" class="atlas-section section-space">
+      <div class="section-heading"><div><p class="eyebrow">II. A FIELD GUIDE TO YOUR WORLD</p><h2>Where the stories<br><em>take root.</em></h2></div><p>Follow the moist coastlands and the warm rocky heights. These places come from the same world you explore in Stone to State.</p></div>
+      <div class="atlas-toolbar"><div class="map-tabs" role="group" aria-label="Map subject"><button type="button" data-mode="giant" aria-pressed="true">Giants</button><button type="button" data-mode="raptor" aria-pressed="false">Aeroraptors</button><button type="button" data-mode="lithothermes" aria-pressed="false">White towers</button><button type="button" data-mode="resources" aria-pressed="false">Resources & sites</button></div><label id="resource-control" hidden>Show <select id="resource-select"><option value="giant_pulp">Pulp collection</option><option value="shed_keratin">Shed keratin</option><option value="carcass_salvage">Carcass salvage</option><option value="abandoned_tower_aggregate">Tower aggregate</option><option value="shed_lithothermes_plates">Shed Lithothermes plates</option><option value="spent_cocoon_fibre">Spent cocoon fibre</option></select></label><span id="world-label" class="world-label">Opening the atlas…</span></div>
+      <div id="atlas-error" class="atlas-error" hidden><h3>The field atlas is not available yet.</h3><p id="error-detail">Generate the world with the updated launcher, then return to this page. The illustrated dossier below is available in the meantime.</p><button id="retry-data" type="button" class="text-button">Try again ↗</button></div>
+      <div class="atlas-layout">
+        <div class="map-frame"><div class="map-caption"><span id="map-title">THE GIANTS' COUNTRY</span><span aria-hidden="true">N ↑</span></div><canvas id="world-map" width="960" height="600" aria-label="World habitat map. Select a highlighted region, or use the place selector alongside the map." role="img"></canvas><div class="map-key"><span><i class="legend-swatch"></i> <span id="legend-text">Plausible giant occurrence</span></span><span>Faint <i class="gradient-key" aria-hidden="true"></i> Strong</span></div><p class="map-hint">Select a highlighted place · The world wraps east–west</p></div>
+        <aside class="place-panel" aria-label="Selected place"><p class="eyebrow">FROM THE FIELD ATLAS</p><label class="place-label" for="place-select">Explore a place</label><select id="place-select" disabled><option>Loading places…</option></select><p id="place-kind" class="place-kind">A landscape waiting to be explored</p><h3 id="place-title">The giants' country</h3><p id="place-story">The map will reveal moist coastlands, wooded slopes, and potential gathering grounds in your generated world.</p><p id="place-why" class="place-why"></p><div id="place-resources" class="place-resources"></div><p id="place-scale" class="place-scale"></p><button id="next-place" class="text-button" type="button" disabled>Visit another place <span aria-hidden="true">→</span></button></aside>
+      </div>
+      <p class="atlas-footnote">A provisional ecological scenario. The map shows relative occurrence and natural collection opportunities, rather than animal counts, measured fog, or completed harvests. A potential stranding site does not imply a carcass is present.</p>
+    </section>
+
+    <section id="alongside" class="section-space alongside-section">
+      <div class="section-heading"><div><p class="eyebrow">III. LIVING ALONGSIDE</p><h2>A giant passes.<br><em>A valley remembers.</em></h2></div><p>The dossier's world extends beyond wildlife: into farms, workshops, caravan journeys, and the habits of everyday life.</p></div>
+      <div class="life-layout"><figure class="falcon-plate"><button class="plate-button" type="button" data-plate="falcon" aria-label="Enlarge the Mistvalk illustration"><img src="../../creative_input/Mistvalk - Nebulastur protector.png" alt="Nebulastur protector perched on a giant's shell, with a nesting detail and a flock around an airborne giant." loading="lazy"></button><figcaption>NEBULASTUR PROTECTOR · THE MISTFALCON</figcaption></figure><div class="life-stories"><article><span class="story-number">01</span><div><h3>A home in motion</h3><p>Mistfalcons nest in the sheltered folds of a giant's shell. With the shell beetles, they remove parasites and loose keratin. Their alarm calls and coordinated mobbing help protect the host.</p></div></article><article><span class="story-number">02</span><div><h3>Gifts from the sky</h3><p>Fallen algal pulp offers a source of fertilizer; shed plates offer flexible keratin. A stranding brings a rarer, concentrated opportunity for oils, hide, and shell material.</p></div></article><article><span class="story-number">03</span><div><h3>Watchers above the road</h3><p>In the dossier, trained Mistfalcons warn caravans and herders of aerial predators. Cover, careful timing, and knowledge of nesting grounds shape how people travel.</p></div></article></div></div>
+      <div class="editorial-note"><span>FROM ECOLOGY TO CULTURE</span><p>Falconry, workshops, guilds, and trade are possibilities described by the dossier. The current world generates habitats and resource opportunities; those human practices are not yet simulated.</p></div>
+    </section>
+    <footer><span class="footer-title">The living sky.</span><p>A Stone to State field guide · Based on the Dracotheuthis dossier</p><a href="../../creative_input/Dossier Dracotheuthis_ Worldbuilding &amp; Ecologische Specificaties (c. 1750-1800) - Google Docs.pdf">Read the original dossier ↗</a><a href="../">Open world inspector ↗</a></footer>
+  </main>
+  <dialog id="plate-dialog" aria-label="Enlarged natural history illustration"><button id="close-plate" type="button" aria-label="Close illustration">Close ×</button><img id="enlarged-plate" alt=""><p id="plate-caption"></p></dialog>
+</body>
+</html>

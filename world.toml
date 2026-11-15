@@ -1,0 +1,32 @@
+[world]
+# The same seed and grid always generate the same physical world.
+seed = 280880 #54321
+# Each grid cell is 25 × 25 km at these dimensions.
+width_km = 16000
+height_km = 10000
+grid_width = 640
+grid_height = 400
+plates = 80
+# Gentle plate curvature; 0 disables warping, maximum 0.25.
+plate_warp_strength = 0.18
+
+[population]
+# Fraction of conservative food support represented as reference people.
+# This sets the overall population budget; it is not a census estimate.
+fraction_of_support = 0.20
+# Early nineteenth-century scenario target for residents of regional urban centres.
+# The model may fall short when reachable support cannot sustain the target.
+urban_share = 0.08
+# Additional share living in mapped local rural centres; other rural residents
+# remain in their source cells for future village and hamlet placement.
+rural_centre_share = 0.01
+
+[settlements]
+# Independent seed for site persistence and close occupation decisions.
+snapshot_seed = 1
+# Multiplies the competition radii between centres of the same tier.
+centre_concentration = 0.5
+# Smaller places remain represented in rural population, without a map marker.
+minimum_mapped_population = 500
+# Score weight for plausible inherited site advantage, not a population share.
+persistence_strength = 0.25

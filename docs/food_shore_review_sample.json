@@ -1,0 +1,415 @@
+{
+  "world_seed": 280880,
+  "audit": "output\\food_refinement_audit.json",
+  "candidate_counts": {
+    "Severe output gap": 56,
+    "Moderate area pressure": 64,
+    "Near parent area": 31,
+    "Water-adjacent, no retreat": 95
+  },
+  "selection": [
+    {
+      "group": "Severe output gap",
+      "parent": [
+        387,
+        206
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "w",
+        "e",
+        "n",
+        "s"
+      ],
+      "dry_fraction": 0.0912,
+      "parent_productive_fraction": 0.9865770141323826,
+      "land_area_pressure_fraction": 0.9075591680187245,
+      "maximum_mode_yield_gap_fraction": 0.8792337180154777,
+      "selection_reason": "coast_or_lakeshore"
+    },
+    {
+      "group": "Severe output gap",
+      "parent": [
+        478,
+        303
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e",
+        "s"
+      ],
+      "dry_fraction": 0.5104,
+      "parent_productive_fraction": 0.9596561004599191,
+      "land_area_pressure_fraction": 0.4681428068290414,
+      "maximum_mode_yield_gap_fraction": 0.489455770622888,
+      "selection_reason": "productive_shore"
+    },
+    {
+      "group": "Severe output gap",
+      "parent": [
+        116,
+        85
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "s"
+      ],
+      "dry_fraction": 0.7328,
+      "parent_productive_fraction": 0.9609852828872306,
+      "land_area_pressure_fraction": 0.23744930016166296,
+      "maximum_mode_yield_gap_fraction": 0.294589934537068,
+      "selection_reason": "productive_shore"
+    },
+    {
+      "group": "Severe output gap",
+      "parent": [
+        95,
+        276
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e",
+        "s"
+      ],
+      "dry_fraction": 0.5744,
+      "parent_productive_fraction": 0.9506403290308251,
+      "land_area_pressure_fraction": 0.3957756867041407,
+      "maximum_mode_yield_gap_fraction": 0.2848590210339369,
+      "selection_reason": "random"
+    },
+    {
+      "group": "Severe output gap",
+      "parent": [
+        255,
+        306
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e",
+        "s"
+      ],
+      "dry_fraction": 0.5648,
+      "parent_productive_fraction": 0.946707066379942,
+      "land_area_pressure_fraction": 0.40340574179961936,
+      "maximum_mode_yield_gap_fraction": 0.2680323177332745,
+      "selection_reason": "steep"
+    },
+    {
+      "group": "Severe output gap",
+      "parent": [
+        467,
+        70
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e",
+        "s"
+      ],
+      "dry_fraction": 0.5872,
+      "parent_productive_fraction": 0.9461114993159425,
+      "land_area_pressure_fraction": 0.37935433569451665,
+      "maximum_mode_yield_gap_fraction": 0.22155544409639838,
+      "selection_reason": "steep"
+    },
+    {
+      "group": "Moderate area pressure",
+      "parent": [
+        501,
+        175
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e"
+      ],
+      "dry_fraction": 0.8672,
+      "parent_productive_fraction": 0.9847269269939942,
+      "land_area_pressure_fraction": 0.11934976466294098,
+      "maximum_mode_yield_gap_fraction": 0.1467909416506653,
+      "selection_reason": "coast_or_lakeshore"
+    },
+    {
+      "group": "Moderate area pressure",
+      "parent": [
+        470,
+        311
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e"
+      ],
+      "dry_fraction": 0.8384,
+      "parent_productive_fraction": 0.9582324446839381,
+      "land_area_pressure_fraction": 0.1250557162291279,
+      "maximum_mode_yield_gap_fraction": 0.19043575975232965,
+      "selection_reason": "productive_shore"
+    },
+    {
+      "group": "Moderate area pressure",
+      "parent": [
+        180,
+        138
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "n"
+      ],
+      "dry_fraction": 0.9024,
+      "parent_productive_fraction": 0.982735730225352,
+      "land_area_pressure_fraction": 0.08174703305733082,
+      "maximum_mode_yield_gap_fraction": 0.05176509312221099,
+      "selection_reason": "coast_or_lakeshore"
+    },
+    {
+      "group": "Moderate area pressure",
+      "parent": [
+        13,
+        6
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e"
+      ],
+      "dry_fraction": 0.824,
+      "parent_productive_fraction": 0.9831998128991953,
+      "land_area_pressure_fraction": 0.16192010088952047,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "coast_or_lakeshore"
+    },
+    {
+      "group": "Moderate area pressure",
+      "parent": [
+        16,
+        390
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "s"
+      ],
+      "dry_fraction": 0.8016,
+      "parent_productive_fraction": 0.872497825322974,
+      "land_area_pressure_fraction": 0.08125845505314543,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "floodplain"
+    },
+    {
+      "group": "Moderate area pressure",
+      "parent": [
+        229,
+        323
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "s"
+      ],
+      "dry_fraction": 0.8624,
+      "parent_productive_fraction": 0.9486720150997359,
+      "land_area_pressure_fraction": 0.09093977025417564,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "random"
+    },
+    {
+      "group": "Near parent area",
+      "parent": [
+        374,
+        169
+      ],
+      "water_body": "ocean",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "s"
+      ],
+      "dry_fraction": 0.9456,
+      "parent_productive_fraction": 0.9584888212623104,
+      "land_area_pressure_fraction": 0.013447023039179589,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "random"
+    },
+    {
+      "group": "Near parent area",
+      "parent": [
+        474,
+        310
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "w"
+      ],
+      "dry_fraction": 0.9568,
+      "parent_productive_fraction": 0.9392796531787098,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.15098848050390168,
+      "selection_reason": "productive_shore"
+    },
+    {
+      "group": "Near parent area",
+      "parent": [
+        626,
+        7
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "w"
+      ],
+      "dry_fraction": 0.912,
+      "parent_productive_fraction": 0.9228648972726727,
+      "land_area_pressure_fraction": 0.011773009575704513,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "floodplain"
+    },
+    {
+      "group": "Near parent area",
+      "parent": [
+        91,
+        357
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "w"
+      ],
+      "dry_fraction": 0.9216,
+      "parent_productive_fraction": 0.9653878632727538,
+      "land_area_pressure_fraction": 0.045357793420262076,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "random"
+    },
+    {
+      "group": "Near parent area",
+      "parent": [
+        157,
+        135
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "w"
+      ],
+      "dry_fraction": 0.936,
+      "parent_productive_fraction": 0.8907464862436113,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "random"
+    },
+    {
+      "group": "Near parent area",
+      "parent": [
+        6,
+        198
+      ],
+      "water_body": "lake",
+      "tile_mode": "shore",
+      "shore_sides": [
+        "e"
+      ],
+      "dry_fraction": 0.8928,
+      "parent_productive_fraction": 0.7765236149660547,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "saline"
+    },
+    {
+      "group": "Water-adjacent, no retreat",
+      "parent": [
+        3,
+        155
+      ],
+      "water_body": "ocean",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "dry_fraction": 1.0,
+      "parent_productive_fraction": 0.9904289137556967,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "coast_or_lakeshore"
+    },
+    {
+      "group": "Water-adjacent, no retreat",
+      "parent": [
+        6,
+        158
+      ],
+      "water_body": "lake",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "dry_fraction": 1.0,
+      "parent_productive_fraction": 0.9870556858034321,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "coast_or_lakeshore"
+    },
+    {
+      "group": "Water-adjacent, no retreat",
+      "parent": [
+        324,
+        78
+      ],
+      "water_body": "lake",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "dry_fraction": 1.0,
+      "parent_productive_fraction": 0.9455213755178262,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "productive_shore"
+    },
+    {
+      "group": "Water-adjacent, no retreat",
+      "parent": [
+        470,
+        313
+      ],
+      "water_body": "lake",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "dry_fraction": 1.0,
+      "parent_productive_fraction": 0.948929699542603,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.16226022863559303,
+      "selection_reason": "productive_shore"
+    },
+    {
+      "group": "Water-adjacent, no retreat",
+      "parent": [
+        161,
+        283
+      ],
+      "water_body": "ocean",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "dry_fraction": 1.0,
+      "parent_productive_fraction": 0.982783712718333,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.20875742031111924,
+      "selection_reason": "coast_or_lakeshore"
+    },
+    {
+      "group": "Water-adjacent, no retreat",
+      "parent": [
+        9,
+        1
+      ],
+      "water_body": "ocean",
+      "tile_mode": "portal",
+      "shore_sides": [],
+      "dry_fraction": 1.0,
+      "parent_productive_fraction": 0.9826531753250927,
+      "land_area_pressure_fraction": 0.0,
+      "maximum_mode_yield_gap_fraction": 0.0,
+      "selection_reason": "coast_or_lakeshore"
+    }
+  ]
+}

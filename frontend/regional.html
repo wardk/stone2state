@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>125 km regional inspector · Stone to State</title>
+  <link rel="stylesheet" href="regional.css?v=2">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark">S</span><div><strong>Regional inspector</strong><small>Stone to State · 125 km at 1 km resolution</small></div></div>
+    <nav aria-label="Inspector navigation"><a href="./">World atlas</a><a id="localLink" href="refinement.html">Local inspector</a><button id="copyLink" type="button">Copy view link</button></nav>
+  </header>
+  <main>
+    <div class="intro"><div><span class="eyebrow">FIVE BY FIVE PARENT CELLS</span><h1>Read the wider landscape</h1><p>Compare terrain, water, soil, and natural vegetation across 125 × 125 km. Select a 1 km cell to inspect it locally.</p></div><div id="status" role="status">Loading world…</div></div>
+    <div class="workspace">
+      <aside class="sidebar">
+        <section class="panel"><div class="panel-heading"><span class="eyebrow">LOCATION</span><h2>Choose a centre</h2></div><canvas id="worldMap" aria-label="World overview; click to centre the 125 km view"></canvas><p>Click the world map to recenter the regional view.</p><div class="coord-row"><label>Parent E <input id="parentX" type="number" min="0" step="1"></label><label>Parent S <input id="parentY" type="number" min="2" step="1"></label><button id="go" type="button">Go</button></div><div class="step-grid"><span></span><button id="north" type="button" aria-label="Move 25 km north">↑ North</button><span></span><button id="west" type="button" aria-label="Move 25 km west">← West</button><span class="step-note">25 km steps</span><button id="east" type="button" aria-label="Move 25 km east">East →</button><span></span><button id="south" type="button" aria-label="Move 25 km south">↓ South</button><span></span></div></section>
+        <section class="panel legend"><span class="eyebrow">MAP KEY</span><div id="legend"></div><p>Blue is open water; cyan lines show streams. Fine lines mark the 25 km parent cells.</p></section>
+      </aside>
+      <section class="panel map-panel"><div class="map-heading"><div><span class="eyebrow">REGIONAL MAP</span><h2 id="mapTitle">125 × 125 km</h2></div><label for="layerSelect">Show layer <select id="layerSelect"><option value="terrain">Terrain and water</option><option value="water">Water and flow</option><option value="material">Surface material</option><option value="soil_class">Soil class</option><option value="soil_depth">Soil depth</option><option value="texture">Soil texture</option><option value="nutrients">Mineral nutrients</option><option value="waterlogging">Waterlogging</option><option value="salinity">Soil salinity</option><option value="biome">Natural vegetation</option><option value="productivity">Plant growth</option><option value="tree_cover">Tree cover</option></select></label></div><div class="map-frame"><canvas id="regionalMap" aria-label="125 by 125 kilometre map with one kilometre cells"></canvas><div id="hoverValue" class="hover-value" aria-live="polite"></div></div><div class="map-footer"><span>← 125 km east →</span><span id="extent">—</span><span>1 km cells</span></div><p id="layerNote"></p></section>
+    </div>
+  </main>
+  <script src="regional.js?v=3"></script>
+</body>
+</html>
