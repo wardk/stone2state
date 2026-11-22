@@ -28,8 +28,7 @@
     }
     return { biome, subtype, habitats };
   }
-  function screen(species, cell, realm) {
-    if (realm !== "UNASSIGNED" && species.Realm_ID !== "ALL" && !species.Realm_ID.split("|").includes(realm)) return null;
+  function screen(species, cell) {
     const water = cell.surface_class_code !== 2;
     const aquaticAccess = water || cell.secondary_channel_area_km2 > 0 || cell.geomorphic_floodplain_fraction >= .03 || cell.estuary_id >= 0;
     if (terrestrial.has(species.Guild_ID) && water || species.Guild_ID === "AQUATIC" && !aquaticAccess) return null;
@@ -61,9 +60,13 @@
       flags, geoTag: species.Req_Geo_Tag, drainOpt: species.Drain_Opt,
       resourceTags: species.Resource_Tags, notes: species.Lore_Notes };
   }
-  function inspect(catalog, cell, realm, biome) {
-    const results = catalog.species.map(species => screen(species, cell, realm)).filter(Boolean)
-      .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  function inspect(catalog, cell, biome, biogeography, region) {
+    const results = catalog.species.map(species => screen(species, cell)).filter(Boolean)
+      .map(item => {
+        const range=biogeography?.ranges.get(item.id);
+        return {...item,rangeStatus:range?.regions.has(region)?"within_range":"outside_range",origin:range?.origin||null};
+      }).sort((a, b) => (a.rangeStatus===b.rangeStatus?0:a.rangeStatus==="within_range"?-1:1)
+        || b.score - a.score || a.id.localeCompare(b.id));
     const landscape = hierarchy(cell, biome);
     const indicators = results.filter(item => landscape.biome === "open_water" ? item.guild === "AQUATIC" :
       landscape.subtype.includes("saline") ? item.geoTag === "SALINE" :
@@ -72,6 +75,6 @@
       landscape.subtype.includes("grassland") || landscape.subtype.includes("steppe") || landscape.subtype.includes("savanna") ? item.guild === "GROUND" : false).slice(0,3);
     return { hierarchy: landscape, results, indicators, guilds };
   }
-  root.SpeciesInspector = { inspect, hierarchy, response, guilds };
+  root.SpeciesInspector = { inspect, screen, hierarchy, response, guilds };
   if (typeof module !== "undefined") module.exports = root.SpeciesInspector;
 })(typeof window !== "undefined" ? window : globalThis);

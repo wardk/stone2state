@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Species catalogue editor · Stone to State</title>
+  <link rel="stylesheet" href="editor.css?v=5">
+  <script src="matrix.js?v=3" defer></script>
+  <script src="editor.js?v=9" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div>
+      <a href="../" class="module-link">Fauna &amp; Flora</a>
+      <h1>Species catalogue</h1>
+    </div>
+    <div class="actions">
+      <label class="button import">Open submission<input id="submission" type="file" accept=".yaml,.yml" disabled></label>
+      <button id="save" disabled>Save draft</button>
+      <button id="validate" disabled>Validate</button>
+      <button id="preview" disabled>Build preview</button>
+      <a id="previewLink" class="button" target="_blank" rel="noopener" hidden>Open preview ↗</a>
+      <button id="publish" class="primary" disabled>Publish selected (0)</button>
+    </div>
+  </header>
+  <div id="status" role="status" aria-live="polite">Loading catalogue…</div>
+  <main id="workspace" hidden>
+    <div class="work">
+      <section class="matrix-panel panel" aria-label="Catalogue matrix">
+        <div class="filter-panel">
+          <div class="actions">
+            <input id="search" type="search" aria-label="Find a record" placeholder="Search name, guild, or ID" autocomplete="off">
+            <div id="catalogueMode" class="tabs mode-switch" role="group" aria-label="Catalogue type">
+              <button type="button" data-mode="terrestrial" aria-pressed="true">Terrestrial</button>
+              <button type="button" data-mode="marine" aria-pressed="false">Marine</button>
+              <button type="button" data-mode="minerals" aria-pressed="false">Minerals</button>
+            </div>
+            <select id="filter" aria-label="Review state"><option value="all">Any state</option><option value="changed">Draft changes</option><option value="errors">Validation issues</option><option value="viewer">Viewer enabled</option><option value="selected">Selected for approval</option></select>
+            <button id="add">New record</button>
+          </div>
+          <small><span id="count"></span> · <span id="pending"></span> · <span id="sync"></span></small>
+        </div>
+        <div class="matrix-tools">
+          <div id="columnSets" class="tabs" aria-label="Matrix columns"></div>
+          <label class="check"><input id="changesOnly" type="checkbox"> Changed fields only</label>
+        </div>
+        <div id="matrixScroll" class="matrix-scroll">
+          <table id="matrix" role="grid" aria-label="Species catalogue" aria-multiselectable="true"></table>
+          <p id="matrixEmpty" hidden>No matching records in this view.</p>
+        </div>
+        <div class="matrix-footer">
+          <div id="cellReview"></div>
+          <div class="actions">
+            <label class="check"><input id="approve" type="checkbox"> Select for approval</label>
+            <button id="openRecord" type="button" aria-controls="recordPanel" aria-expanded="false">Open record</button>
+          </div>
+        </div>
+      </section>
+      <details id="validationReport" class="panel validation" hidden><summary>Catalogue validation</summary><ul></ul></details>
+    </div>
+    <aside id="recordPanel" class="record panel" aria-labelledby="recordTitle" hidden>
+      <header class="record-header">
+        <div><p id="recordId" class="record-id"></p><h2 id="recordTitle">Select a record</h2><p id="recordState"></p></div>
+        <button id="closeRecord" type="button" aria-label="Close record panel">Close</button>
+      </header>
+      <div class="record-toolbar">
+        <button id="discard" hidden>Discard draft changes</button>
+      </div>
+      <div class="tabs record-tabs" aria-label="Record views">
+        <button data-view="form" aria-pressed="true">Details</button>
+        <button data-view="habitat" aria-pressed="false">Habitat</button>
+        <button data-view="dependencies" aria-pressed="false">Dependencies</button>
+        <button data-view="products" aria-pressed="false">Products</button>
+        <button data-view="graph" aria-pressed="false">Graph</button>
+        <button data-view="compare" aria-pressed="false">Compare</button>
+      </div>
+      <div class="record-body">
+        <div id="issues" hidden></div>
+        <div id="detail"></div>
+      </div>
+    </aside>
+  </main>
+  <dialog id="fieldDialog" class="field-dialog" aria-labelledby="fieldDialogTitle">
+    <form method="dialog">
+      <h2 id="fieldDialogTitle"></h2>
+      <p id="fieldDialogRecord"></p>
+      <div id="fieldDialogBody"></div>
+      <p id="fieldDialogError" class="error" role="alert"></p>
+      <div class="actions">
+        <button id="editEvidence" type="button" hidden>Edit raw values</button>
+        <button id="cancelField" value="cancel">Close</button>
+        <button id="applyField" value="apply" class="primary" hidden>Apply to draft</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="newRecord" aria-labelledby="newRecordTitle">
+    <form method="dialog">
+      <h2 id="newRecordTitle">New catalogue record</h2>
+      <label>Record type<select name="mode"><option value="terrestrial">Terrestrial species</option><option value="marine">Marine species</option><option value="minerals">Mineral resource</option></select></label>
+      <label>Stable ID<input name="id" required pattern="[A-Z][A-Z0-9_]*" placeholder="FL_249"></label>
+      <label>English common name<input name="name" required></label>
+      <p class="error" role="alert"></p>
+      <div class="actions"><button value="cancel" formnovalidate>Cancel</button><button value="create" class="primary">Create draft</button></div>
+    </form>
+  </dialog>
+  <dialog id="publication" aria-labelledby="publicationTitle">
+    <form method="dialog">
+      <h2 id="publicationTitle">Publish selected records</h2>
+      <p>The selected records will become approved YAML. Fauna &amp; Flora will receive their supported fields in the same release.</p>
+      <ul></ul>
+      <div class="actions"><button value="cancel">Continue reviewing</button><button value="confirm" class="primary">Publish records</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

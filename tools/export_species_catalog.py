@@ -1,32 +1,37 @@
-"""Export the authored species workbook to a small, runtime-readable catalogue."""
+"""Validate the approved YAML and regenerate the Fauna & Flora JSON."""
 from __future__ import annotations
 
-import json
+import argparse
 from pathlib import Path
+import sys
 
-from openpyxl import load_workbook
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from backend.species_catalogue import APPROVED, RUNTIME, atomic_write, load_yaml, require_valid, runtime_bytes
 
 
-ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "creative_input/Worldbuilding Database_ Procedurele Fauna & Flora (v1.1).xlsx"
-TARGET = ROOT / "backend/data/species_catalog.json"
-
-
-def main() -> None:
-    workbook = load_workbook(SOURCE, read_only=False, data_only=True)
-    rows = list(workbook["01_Species_Matrix"].values)
-    headers = rows[1]
-    species = [dict(zip(headers, row)) for row in rows[2:] if isinstance(row[0], str) and row[0].strip()]
-    ids = [item["Species_ID"] for item in species]
-    if len(ids) != len(set(ids)):
-        raise ValueError("Duplicate Species_ID in workbook")
-    for item in species:
-        if any(item[key] is None for key in headers):
-            raise ValueError(f"Incomplete record: {item['Species_ID']}")
-    TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_text(json.dumps({"source": SOURCE.name, "species": species}, ensure_ascii=False,
-                                 separators=(",", ":")), encoding="utf-8")
-    print(f"Exported {len(species)} species to {TARGET}")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--catalogue", type=Path, default=APPROVED)
+    parser.add_argument("--output", type=Path, default=RUNTIME)
+    parser.add_argument("--check", action="store_true", help="Check that the existing JSON is current.")
+    args = parser.parse_args()
+    try:
+        if args.catalogue.resolve() == args.output.resolve():
+            raise ValueError("The input and output paths must differ.")
+        catalogue = load_yaml(args.catalogue.read_text(encoding="utf-8-sig"))
+        require_valid(catalogue)
+        data = runtime_bytes(catalogue)
+        if args.check:
+            if not args.output.exists() or args.output.read_bytes() != data:
+                raise ValueError("Generated JSON is out of date. Run the exporter to rebuild it.")
+            print("Runtime JSON matches the approved YAML.")
+        else:
+            atomic_write(args.output, data)
+            print(f"Exported {sum(bool(item.get('runtime')) for item in catalogue['species'])} species to {args.output}")
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"{error}\n")
 
 
 if __name__ == "__main__":

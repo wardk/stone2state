@@ -36,6 +36,14 @@ joins 25 parent tiles into a 1 km map with the same layer choices. Click its map
 to open a cell in the local inspector. Both inspectors draw streams with four
 discharge-based line weights; these are map symbols, not measured channel widths.
 
+The standalone [Fauna & Flora module](frontend/nature/index.html) explores a
+species' modeled range across 25 km cells and a habitat's candidate community
+on the stitched 1 km map. These are ecological hypotheses, not confirmed
+presence or abundance. See [the module notes](docs/species_inspector.md).
+Open the species catalogue editor at `/frontend/nature/editor/` on the same
+local project server to review submissions and publish catalogue changes.
+See the [catalogue workflow](docs/species_inspector.md#catalogue-editing).
+
 Each 25 km cell becomes one tile of 25 × 25 cells. A tile is built from the
 edges it shares with its neighbours, so adjacent tiles agree, requests in
 any order return the same result, and nothing below 25 km is stored. Every

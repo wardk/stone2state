@@ -35,10 +35,10 @@ from .tile_vegetation import (
     generate_vegetation_tile, has_vegetation_inputs,
 )
 
-VIEW_VERSION = "tile-views-4"
+VIEW_VERSION = "tile-views-6"
 WINDOW = 15
 BLOCK = 5
-MOSAIC_LAYERS = ("terrain", "water", "material", "soil_class", "soil_depth",
+MOSAIC_LAYERS = ("landscape", "terrain", "water", "material", "soil_class", "soil_depth",
                  "texture", "nutrients", "waterlogging", "salinity", "biome",
                  "productivity", "tree_cover")
 GENERATED, WATER, PENDING = "generated", "water", "pending"
@@ -116,7 +116,10 @@ class TileSource:
         streams = np.zeros((width, width), dtype=np.uint8)
         discharge = np.zeros((width, width), dtype=float)
         downstream = np.full((width, width), -1, dtype=np.int32)
+        inlet_water = np.full((width, width), -1, dtype=np.int32)
         values = np.full((width, width), np.nan)
+        elevation = np.full((width, width), np.nan) if layer == "landscape" else None
+        tree_cover = np.full((width, width), np.nan) if layer == "landscape" else None
         pending = []
         parent_columns = {(x + column - 2) % self.tiles.width: column
                           for column in range(5)}
@@ -137,6 +140,14 @@ class TileSource:
                 tile = record["tile"]
                 water[area] = tile.water_kind_code
                 streams[area] = tile.is_stream & ~tile.is_water
+                for contact, water_cell in zip(tile.inlet_cells, tile.inlet_water_cells):
+                    if water_cell is None or not streams[row * tile_size + contact[1],
+                                                         column * tile_size + contact[0]]:
+                        continue
+                    inlet_water[row * tile_size + contact[1],
+                                column * tile_size + contact[0]] = (
+                                    (row * tile_size + water_cell[1]) * width
+                                    + column * tile_size + water_cell[0])
                 if tile.discharge_m3_s is not None:
                     discharge[area] = np.where(streams[area], tile.discharge_m3_s, 0.0)
                 local_receiver = tile.receiver.ravel()
@@ -157,7 +168,14 @@ class TileSource:
                             continue
                     downstream[row * tile_size + cell // tile_size,
                                column * tile_size + cell % tile_size] = target_y * width + target_x
-                if layer == "terrain":
+                if layer == "landscape":
+                    vegetation = record.get("vegetation")
+                    field = None if vegetation is None else vegetation.biome_code
+                    elevation[area] = np.where(tile.is_water, np.nan, tile.surface_m)
+                    if vegetation is not None:
+                        tree_cover[area] = np.where(tile.is_water, np.nan,
+                                                    vegetation.tree_cover_fraction)
+                elif layer == "terrain":
                     field = tile.surface_m
                 elif layer == "water":
                     field = tile.discharge_m3_s
@@ -188,18 +206,25 @@ class TileSource:
                         }[layer])
                 if field is not None:
                     values[area] = np.where(tile.is_water, np.nan, field)
-        return {"kind": "mosaic", "centre_parent": [x, y], "origin_parent":
+        result = {"kind": "mosaic", "centre_parent": [x, y], "origin_parent":
                 [(x - 2) % self.tiles.width, y - 2], "width": width,
                 "cell_km": 1, "layer": layer, "water": water.ravel().tolist(),
                 "streams": streams.ravel().tolist(),
                 "discharge": np.round(discharge.ravel(), 4).tolist(),
                 "downstream": downstream.ravel().tolist(),
+                "inlet_water": inlet_water.ravel().tolist(),
                 "values": [None if not np.isfinite(value) else round(float(value), 4)
                            for value in values.ravel()], "pending": pending,
                 "names": ({"material": PARENT_MATERIAL_NAMES,
                            "soil_class": SOIL_CLASS_NAMES,
-                           "biome": BIOME_NAMES,
+                           "biome": BIOME_NAMES, "landscape": BIOME_NAMES,
                            "texture": ["Sandy", "Silty", "Clayey", "Mixed"]}.get(layer))}
+        if layer == "landscape":
+            result["elevation_m"] = [None if not np.isfinite(value) else round(float(value), 1)
+                                     for value in elevation.ravel()]
+            result["tree_cover"] = [None if not np.isfinite(value) else round(float(value), 3)
+                                    for value in tree_cover.ravel()]
+        return result
 
     # -- one tile -----------------------------------------------------------
 
@@ -241,6 +266,9 @@ class TileSource:
             "water_kind_code": [int(value) for value in tile.water_kind_code.ravel()],
             "outlet": link(tile.interface.outlet),
             "inlets": [link(item) for item in tile.interface.inlets],
+            "inlet_cells": [list(cell) for cell in tile.inlet_cells],
+            "inlet_water_cells": [list(cell) if cell is not None else None
+                                  for cell in tile.inlet_water_cells],
             "checks": record["checks"],
         })
         if self.has_soil:
@@ -282,7 +310,8 @@ class TileSource:
         cell = {"x": x * size + column, "y": y * size + row, "parent_x": x, "parent_y": y,
                 "tile_status": record["status"], "terrain_elevation_m": None,
                 "water_surface_elevation_m": None, "planned_river_channel": False,
-                "discharge_m3_s": None, "downstream_1km": None}
+                "discharge_m3_s": None, "downstream_1km": None,
+                "inlet_water_1km": None}
         if record["status"] == WATER:
             cell["water_kind"] = record["kind"]
             cell["water_surface_elevation_m"] = _rounded(record["level_m"])
@@ -306,6 +335,10 @@ class TileSource:
         if tile.discharge_m3_s is not None:
             cell["discharge_m3_s"] = _rounded(tile.discharge_m3_s[row, column], 4)
         if stream:
+            for contact, water_cell in zip(tile.inlet_cells, tile.inlet_water_cells):
+                if contact == (column, row) and water_cell is not None:
+                    cell["inlet_water_1km"] = [x * size + water_cell[0],
+                                               y * size + water_cell[1]]
             following = int(tile.receiver[row, column])
             if following >= 0:
                 cell["downstream_1km"] = [x * size + following % size,

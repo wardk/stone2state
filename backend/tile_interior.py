@@ -22,10 +22,9 @@ two parent cells' distance is read. The steps are:
 Parent river flow leaves a tile in one of two ways:
 
 * **portal**: through one outlet cell on an edge or at a corner, into a land
-  tile or, at a corner, straight into a water body;
-* **shore**: into an ocean or lake that the tile borders and drains to. The
-  body's water reaches into the tile from the shared edge, the shoreline lies
-  inside the tile, and the trunk ends where it meets that water.
+  tile;
+* **shore**: into an ocean or lake that the tile borders or touches at a
+  corner. Open water reaches into the tile, and the trunk ends at its shore.
 
 Ocean and lake parents are entirely water and have no interior. Shore water
 reaches into neighbouring land tiles across edges and corners, independently of the parent river's
@@ -43,10 +42,10 @@ from dataclasses import dataclass
 import numpy as np
 
 from .tile_refinement import (
-    EDGE_RELIEF_SHARE, MOUTH, TileInterface, TileParent, _MASK, _hash, _unit,
+    EDGE_RELIEF_SHARE, LAKE_OUTLET, MOUTH, TileInterface, TileParent, _MASK, _hash, _unit,
 )
 
-RULE_VERSION = "tile-interior-5"
+RULE_VERSION = "tile-interior-7"
 
 # Every dry cell stands at least this far above the cell it drains to.
 MIN_RISE_M_PER_KM = 0.1
@@ -152,6 +151,10 @@ class Tile:
     body_name: str | None
     body_level_m: float | None
     shore_sides: tuple[str, ...]
+    # Contact cells for each parent inlet. A diagonal lake outlet may enter
+    # through open lake water, then join the land trunk at its inner shore.
+    inlet_cells: tuple[tuple[int, int], ...]
+    inlet_water_cells: tuple[tuple[int, int] | None, ...]
 
     @property
     def is_stream(self) -> np.ndarray:
@@ -188,8 +191,7 @@ def tile_mode(tiles: TileParent, interface: TileInterface):
             side for side in SIDES
             if interface.edges[side].kind == "open_water"
             and (tiles.water_body(_across(interface, side)) or ("", 0.0))[0] == body[0])
-        if sides:
-            return SHORE, body, sides
+        return SHORE, body, sides
     return PORTAL, None, ()
 
 
@@ -200,9 +202,9 @@ def tile_group(tiles: TileParent, interface: TileInterface) -> str:
     ``corner_mouth`` drains into a body through a corner only. ``beside_water``
     touches a body it does not drain to.
     """
-    mode, _, _ = tile_mode(tiles, interface)
+    mode, _, sides = tile_mode(tiles, interface)
     if mode == SHORE:
-        return "shore"
+        return "shore" if sides else "corner_mouth"
     touches = (any(edge.kind == "open_water" for edge in interface.edges.values())
                or any(corner.water_level_m is not None for corner in interface.corners.values()))
     if not touches:
@@ -408,9 +410,9 @@ def shore_geometry(tiles: TileParent, interface: TileInterface, active_body=None
         kinds[own] = 1 if body[0] == "ocean" else 2
         hydraulic[own] = body == active_body
 
-    # A lake outlet can enter a tile that also has the lake on its shore.
-    # Keep the inlet cell as a channel carrying the parent's flow. Likewise,
-    # a portal outlet must remain available even when a shore crosses it.
+    # A portal inlet from land must remain dry where passive shore water
+    # crosses it. A lake outlet instead enters through its own open water;
+    # its flow joins the land trunk at the inner shore.
     def keep_channel(point):
         cx, cy = point
         dx = 1 if cx == 0 else -1 if cx == size - 1 else 0
@@ -421,13 +423,45 @@ def shore_geometry(tiles: TileParent, interface: TileInterface, active_body=None
             cy += dy
 
     for inlet in interface.inlets:
-        keep_channel(inlet.receiver_cell)
+        if inlet.kind != LAKE_OUTLET:
+            keep_channel(inlet.receiver_cell)
     if active_body is None:
         keep_channel(interface.outlet.source_cell)
     levels[~wet] = np.nan
     kinds[~wet] = 0
     hydraulic &= wet
     return wet.ravel(), levels.ravel(), kinds.ravel(), hydraulic.ravel(), groups
+
+
+def _inlet_contact(inlet, is_water, body_levels, water_kinds, outlet,
+                   hydraulic_water, size):
+    """Choose the first land cell and adjoining lake cell for an inlet."""
+    start = inlet.receiver_cell[1] * size + inlet.receiver_cell[0]
+    if not is_water[start] or inlet.kind != LAKE_OUTLET:
+        return start, None
+    lake = is_water & (water_kinds == 2) & np.isclose(body_levels, inlet.level_m)
+    if not lake[start]:
+        raise UnsupportedTile("lake outlet enters a different water body")
+    destinations = ([outlet] if outlet >= 0 else np.flatnonzero(hydraulic_water))
+    if not len(destinations):
+        raise UnsupportedTile("lake outlet has no downstream destination")
+    options = []
+    for water_cell in np.flatnonzero(lake):
+        wx, wy = water_cell % size, water_cell // size
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            nx, ny = wx + dx, wy + dy
+            if not (0 <= nx < size and 0 <= ny < size):
+                continue
+            land_cell = ny * size + nx
+            if is_water[land_cell]:
+                continue
+            distance = min((nx - target % size) ** 2 + (ny - target // size) ** 2
+                           for target in destinations)
+            options.append((distance, land_cell, water_cell))
+    if not options:
+        raise UnsupportedTile("lake outlet has no land-water edge")
+    _, land_cell, water_cell = min(options)
+    return int(land_cell), int(water_cell)
 
 
 def _connected(seeds: np.ndarray, allowed: np.ndarray, size: int) -> np.ndarray:
@@ -448,8 +482,8 @@ def _connected(seeds: np.ndarray, allowed: np.ndarray, size: int) -> np.ndarray:
     return reached
 
 
-def _route(cost: np.ndarray, sources, size: int):
-    """Cheapest 8-connected path tree towards ``sources``; returns next cell and distance."""
+def _route(cost: np.ndarray, sources, size: int, open_water=None):
+    """Cheapest path tree, with edge-only entries into open water."""
     cells = size * size
     best = np.full(cells, np.inf)
     following = np.full(cells, -1, dtype=np.int64)
@@ -466,6 +500,8 @@ def _route(cost: np.ndarray, sources, size: int):
             continue
         column, row = current % size, current // size
         for dx, dy in _STEPS:
+            if dx and dy and open_water is not None and open_water[current]:
+                continue
             nx, ny = column + dx, row + dy
             if not (0 <= nx < size and 0 <= ny < size):
                 continue
@@ -553,10 +589,13 @@ def generate_tile(tiles: TileParent, x: int, y: int) -> Tile:
     for ring, penalty in enumerate(BORDER_COST):
         cost = cost + penalty * (from_border == ring)
     cost.ravel()[passive_water] = np.inf
-    following, length = _route(cost, sources, size)
+    following, length = _route(cost, sources, size, hydraulic_water)
 
-    heads = [(inlet.receiver_cell[1] * size + inlet.receiver_cell[0], inlet.level_m)
-             for inlet in interface.inlets]
+    contacts = [_inlet_contact(inlet, is_water, body_levels, water_kinds,
+                               outlet, hydraulic_water, size)
+                for inlet in interface.inlets]
+    heads = [(cell, inlet.level_m)
+             for inlet, (cell, _) in zip(interface.inlets, contacts)]
     heads = [(cell, level) for cell, level in heads if not is_water[cell]]
     dry_cells = np.flatnonzero(~is_water)
     if not heads and dry_cells.size:
@@ -643,6 +682,8 @@ def generate_tile(tiles: TileParent, x: int, y: int) -> Tile:
         column, row = current % size, current // size
         first_rise = BANK_M if is_trunk[current] else SHORE_RISE_M if is_water[current] else None
         for dx, dy in _STEPS:
+            if dx and dy and is_water[current]:
+                continue
             nx, ny = column + dx, row + dy
             if not (0 <= nx < size and 0 <= ny < size):
                 continue
@@ -670,8 +711,7 @@ def generate_tile(tiles: TileParent, x: int, y: int) -> Tile:
         volume = np.repeat(tiles.seasonal_local_runoff_m3[:, y, x][:, None]
                            / contributing, cells, axis=1)
         volume[:, passive_water] = 0.0
-        for inlet in interface.inlets:
-            cell = inlet.receiver_cell[1] * size + inlet.receiver_cell[0]
+        for inlet, (cell, _) in zip(interface.inlets, contacts):
             volume[:, cell] += np.asarray(inlet.seasonal_volume_m3)
         for cell in np.argsort(-level, kind="stable"):
             if receiver[cell] >= 0:
@@ -701,7 +741,11 @@ def generate_tile(tiles: TileParent, x: int, y: int) -> Tile:
         seasonal_volume_m3=volume.reshape(4, size, size) if volume is not None else None,
         discharge_m3_s=discharge.reshape(shape) if discharge is not None else None,
         outlet_cell=outlet_cell, body_name=body[0] if shore else None,
-        body_level_m=float(body[1]) if shore else None, shore_sides=shore_sides)
+        body_level_m=float(body[1]) if shore else None, shore_sides=shore_sides,
+        inlet_cells=tuple((cell % size, cell // size) for cell, _ in contacts),
+        inlet_water_cells=tuple((water_cell % size, water_cell // size)
+                                if water_cell is not None else None
+                                for _, water_cell in contacts))
 
 
 def validate_tile(tiles: TileParent, tile: Tile, tolerance: float = 1e-9) -> dict:
@@ -721,6 +765,8 @@ def validate_tile(tiles: TileParent, tile: Tile, tolerance: float = 1e-9) -> dic
 
     columns, rows = np.arange(cells) % size, np.arange(cells) // size
     adjacent = (np.maximum(np.abs(columns - columns[target]), np.abs(rows - rows[target])) == 1)
+    edge_adjacent = (np.abs(columns - columns[target])
+                     + np.abs(rows - rows[target]) == 1)
     drop = level - level[target]
 
     reaches = leaves.copy()
@@ -733,24 +779,34 @@ def validate_tile(tiles: TileParent, tile: Tile, tolerance: float = 1e-9) -> dic
     report = {
         "cells_without_receiver": int((~has_receiver & ~leaves & ~passive_water).sum()),
         "receivers_not_adjacent": int((has_receiver & ~adjacent).sum()),
+        "open_water_entries_not_edge_adjacent": int(
+            (has_receiver & ~is_water & is_water[target] & ~edge_adjacent).sum()),
         "cells_not_reaching_outlet": int((~reaches & ~passive_water).sum()),
         "level_not_falling": int((has_receiver & (drop <= 0)).sum()),
         "dry_cells_below_clearance": int(
             (has_receiver & ~wet & is_trunk[target] & (drop < BANK_M - 1e-9)).sum()),
         "beds_not_below_water": int((wet & ~(surface < water)).sum()),
         "outlet_level_mismatch": 0,
-        "inlets_entering_above_portal": sum(
-            1 for inlet in inlets
-            if level[inlet.receiver_cell[1] * size + inlet.receiver_cell[0]] > inlet.level_m + 1e-9),
+        "inlets_entering_above_portal": int(sum(
+            level[cell[1] * size + cell[0]] > inlet.level_m + 1e-9
+            for cell, inlet in zip(tile.inlet_cells, inlets))),
         "budget_mismatch": 0,
         "open_water_not_at_body_level": 0,
         "open_water_not_joined_to_its_edge": 0,
         "dry_cells_not_above_body_level": 0,
     }
     if tile.mode == SHORE:
-        seeds = np.unique(np.concatenate([_side_cells(side, size) for side in tile.shore_sides]))
-        interior_edge = np.unique(np.concatenate(
-            [_side_cells(side, size)[1:-1] for side in tile.shore_sides]))
+        if tile.shore_sides:
+            seeds = np.unique(np.concatenate([_side_cells(side, size)
+                                              for side in tile.shore_sides]))
+            interior_edge = np.unique(np.concatenate(
+                [_side_cells(side, size)[1:-1] for side in tile.shore_sides]))
+        else:
+            border = np.zeros((size, size), dtype=bool)
+            border[0, :] = border[-1, :] = True
+            border[:, 0] = border[:, -1] = True
+            seeds = np.flatnonzero(border.ravel() & tile.hydraulic_water.ravel())
+            interior_edge = np.empty(0, dtype=int)
         joined = _connected(seeds, is_water, size)
         report["open_water_not_at_body_level"] = int(
             (tile.hydraulic_water.ravel() & (level != tile.body_level_m)).sum()

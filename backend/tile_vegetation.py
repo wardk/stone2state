@@ -10,11 +10,11 @@ from types import SimpleNamespace
 import numpy as np
 from scipy.ndimage import distance_transform_edt
 
-from .tile_soil import _interpolate_parent, _noise
+from .tile_soil import _interpolate_parent, _local_temperature, _noise
 from .vegetation import BIOME_NAMES, generate_vegetation
 from .world import VegetationConfig
 
-RULE_VERSION = "tile-vegetation-3"
+RULE_VERSION = "tile-vegetation-4"
 
 
 def has_vegetation_inputs(parent) -> bool:
@@ -38,9 +38,7 @@ def generate_vegetation_tile(parent, tile, soil):
     lapse = (climate_config["lapse_rate_c_per_km"] if isinstance(climate_config, dict)
              else climate_config.lapse_rate_c_per_km)
     ground = np.asarray(tile.surface_m, dtype=float)
-    parent_ground = _interpolate_parent(parent.elevation.elevation_m, x, y, size)
-    temperature = _interpolate_parent(fields.annual_temperature_c, x, y, size)
-    temperature -= lapse * (ground - parent_ground) / 1000.0
+    temperature = _local_temperature(parent, tile, fields.annual_temperature_c, lapse)
     amplitude = _interpolate_parent(fields.seasonal_temperature_amplitude_c, x, y, size)
     precipitation = _interpolate_parent(fields.annual_precipitation_mm, x, y, size)
     seasonal = np.stack([_interpolate_parent(values, x, y, size)

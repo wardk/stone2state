@@ -1,0 +1,97 @@
+format_version: 1
+submission:
+  title: "Species and mineral resource examples"
+  source: "B004-01, Stone2state SSOD"
+
+species:
+  - id: FL_002
+    source_record: "01_Species_Matrix, FL_002"
+    name:
+      en: Pedunculate oak
+      nl: Zomereik
+    scientific_name: Quercus robur
+    name_concept: oak
+    guild: CANOPY
+    products:
+      - id: acorn_mast
+        name: Acorn mast
+        part: Acorns
+        uses:
+          - kind: animal_feed
+            consumer: Pigs
+            access: "Seasonal woodland foraging"
+      - id: timber
+        name: Construction timber
+        part: Trunk
+        resource_id: construction_timber
+        uses:
+          - kind: material
+
+  - id: FA_057
+    source_record: "01_Species_Matrix, FA_057"
+    name:
+      en: Cochineal scale insect
+      nl: Cochenille-schildluis
+    scientific_name: Dactylopius coccus
+    dependencies:
+      - relationship: host
+        match: all
+        targets:
+          - kind: species
+            id: FL_141
+    source_values:
+      Req_Min_Score: 0.15
+    review_note: "FL_141 is prickly pear cactus. Confirm the local host availability measure before applying the threshold."
+
+  - id: MA_044
+    source_record: "01_Marine_Species_Matrix, MA_044"
+    name:
+      en: Atlantic herring
+      nl: Atlantische haring
+    name_concept: herring
+    guild: GRAZER_SCHOALING
+    habitat:
+      water_layer: water_column
+      ranges:
+        - metric: seabed_elevation_m
+          min: -11000
+          max: -10
+        - metric: seawater_practical_salinity
+          min: 16
+          opt: 34
+          max: 37
+    products:
+      - id: fresh_fish
+        name: Fresh herring
+        part: Flesh
+        form: Fresh
+        food_id: food.fish
+        uses:
+          - kind: human_food
+      - id: fish_oil
+        name: Fish oil
+        part: Oil-bearing tissue
+        form: Extracted oil
+        uses:
+          - kind: material
+    review_note: "Check whether AQ_003 is the same organism. The seabed limits describe eligible cells. Herring's occupied depth still needs evidence."
+
+resources:
+  - id: MN_009
+    source_record: "01_Species_Matrix, MN_009"
+    name:
+      en: Clay, kaolin, and quartz sand deposit
+      nl: Klei-, kaolien- en kwartszandbank
+    products:
+      - id: clay
+        name: Workable clay
+        part: Clay deposit
+        resource_id: ordinary_clay
+        uses:
+          - kind: material
+      - id: quartz_sand
+        name: Glassmaking silica
+        part: Quartz sand
+        resource_id: glass_silica
+        uses:
+          - kind: material

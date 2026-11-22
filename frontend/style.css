@@ -55,20 +55,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); }.range-labels { d
 .geology-card { display: grid; margin: 20px 0 16px; padding: 15px; border: 1px solid #514231; background: linear-gradient(135deg,#2a241b,#141a18); }.geology-card span { color: #a19079; font-size: 9px; letter-spacing: .12em; }.geology-card strong { margin: 4px 0; color: #d9b879; font: 20px Georgia, serif; text-transform: capitalize; }.geology-card small { color: #a39a8d; line-height: 1.45; }
 .soil-card { display: grid; margin: 20px 0 16px; padding: 15px; border: 1px solid #465036; background: linear-gradient(135deg,#222a1b,#141a18); }.soil-card span { color: #929d7e; font-size: 9px; letter-spacing: .12em; }.soil-card strong { margin: 4px 0; color: #bdd28b; font: 20px Georgia, serif; text-transform: capitalize; }.soil-card small { color: #99a18f; line-height: 1.45; }
 .vegetation-card { display: grid; margin: 20px 0 16px; padding: 15px; border: 1px solid #35543a; background: linear-gradient(135deg,#192b1d,#141a18); }.vegetation-card span { color: #81a489; font-size: 9px; letter-spacing: .12em; }.vegetation-card strong { margin: 4px 0; color: #91d08c; font: 20px Georgia, serif; text-transform: capitalize; }.vegetation-card small { color: #91a294; line-height: 1.45; }
-.species-card { margin: 0 0 18px; padding: 14px; border: 1px solid #35543a; background: #15221d; display: grid; gap: 8px; }
-.species-eyebrow { color: #89ad91; font-size: 10px; letter-spacing: .11em; }
-.species-card > strong { color: #b9dfad; font: 18px Georgia, serif; text-transform: capitalize; }
-.species-card > small, .species-scope { color: #9aaea0; line-height: 1.45; }
-.species-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 5px; }
-.species-controls label { color: #a8b9ab; font-size: 11px; display: grid; gap: 4px; }
-.species-controls .species-search { grid-column: 1 / -1; }
-.species-controls select, .species-controls input { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #3c5748; border-radius: 4px; padding: 7px; color: #e8eee7; background: #0f1b17; }
-.species-count, .species-scope { margin: 4px 0; font-size: 11px; }
-.species-results { max-height: 350px; overflow: auto; display: grid; gap: 6px; }
-.species-result { border: 1px solid #314638; border-radius: 4px; padding: 8px; background: #101b17; }
-.species-result summary { cursor: pointer; color: #d4e8d3; font-size: 12px; line-height: 1.4; }
-.species-result summary small { display: block; color: #90a994; }
-.species-result p { color: #b3c1b4; line-height: 1.4; font-size: 11px; margin: 6px 0 0; }
+.module-nav { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.module-nav a { color: #c9dfce; text-decoration: none; font-size: 11px; border: 1px solid #40594b; border-radius: 4px; padding: 7px 9px; }
+.module-nav a:hover, .module-nav a:focus-visible { background: #284535; color: #fff; }
 .food-potential-card { display: grid; margin: 20px 0 12px; padding: 15px; border: 1px solid #5a5030; background: linear-gradient(135deg,#302b19,#141a18); }
 .food-potential-card span { color: #a99d68; font-size: 9px; letter-spacing: .12em; }
 .food-potential-card strong { margin: 4px 0; color: #e1c56d; font: 20px Georgia, serif; }

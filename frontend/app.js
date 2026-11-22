@@ -5,7 +5,6 @@ const ctx = canvas.getContext("2d");
 const defaultSettlementMix = {"species.harefolk":64,"species.pigfolk":0,"species.goatfolk":16,"species.catfolk":20,"species.otterfolk":0};
 const settlementMixColors = ["#c49a59","#9c6f63","#78966f","#657f9b","#88749a","#5f9990","#a77d4e","#7f8d91"];
 const state = { world: null, view: "map", layer: "elevation", resourceId: "iron", seaLevel: 0, seam: 0, zoom: 1, panX: 0, panY: 0, dragging: false, dragX: 0, dragY: 0, startX: 0, startY: 0, measurementActive: false, measurementStart: null, measurementEnd: null, measurementPreview: null, selectedIndex: null, hoveredIndex: null, hoveredRiver: null, selectedRiverSegmentId: null, selectedRiverReachIndex: null, riverPreviousCellIndex: null, hoveredConnectionId: null, selectedConnectionId: null, connectionPreviousCellIndex: null, atlasSubsystem: "all", atlasNode: null, inspectorTab: "summary", capacitySpecies: "species.harefolk", capacityScenario: "scenario.mixed_fields", capacityTechnology: "technology.baseline", settlementScenario: "scenario.mixed_fields_browse_and_meat", settlementTechnology: "technology.baseline", settlementMix: {...defaultSettlementMix}, settlementMixLocks: new Set() };
-let speciesCatalog = null;
 state.selectedCentreId = null;
 state.selectedExchangeIndex = null;
 state.hoveredGeographicFeatureId = null;
@@ -357,6 +356,7 @@ function draw() {
     for(let copy=-1;copy<=2;copy++)ctx.drawImage(shiftedTint,firstLeft+copy*t.drawW,t.top,t.drawW,t.drawH);
     drawCoastline(t,firstLeft);
   }
+  ProductionMapOverlay.draw(ctx,t,firstLeft,seamCells);
   if($("showLakes").checked) drawLakes(t, firstLeft);
   if(state.layer==="hydrology") drawSmallerChannels(t, firstLeft);
   if($("showRivers").checked) drawRivers(t, firstLeft);
@@ -1170,62 +1170,17 @@ function settlementProductionLedger(index) {
     flows.push({systemId,name:system.name,domain:"Terrestrial",landClass,foodId:food.id,allocation:fraction,sourceArea:landClass?cellArea*(c[`land_capability_${landClass}_fraction`]||0):compatible,allocatedArea,grossInput,grossOutput,conversionLoss:grossInput-grossOutput,inedibleLoss:grossOutput-edibleBefore,processingLoss:edibleBefore-afterProcessing,storageLoss:afterProcessing-edible,edible,labor:allocatedArea*100*system.labor_hours_per_ha_year*technology.labor_multiplier_by_system[systemId]});
     if(landClass)unusedLand[landClass]=Math.max(0,(unusedLand[landClass]||0)-allocatedArea);
   });
-  if(terrestrial) {
-    const fishing=catalog.fishing||{edible_fraction:.78,processing_survival:.9,storage_survival:.64,labor_hours_per_kg_catch:.75};
-    [["lake",c.lake_fishing_entitlement_kg_per_year||0],["coastal",c.coastal_fishing_entitlement_kg_per_year||0],["river",c.river_fishing_entitlement_kg_per_year||0]].forEach(([kind,entitlement])=>{
-      if(entitlement<=0)return;const systemId=`${kind}_fishing`,efficiency=(technology.aquatic_yield_multiplier_by_system||{})[systemId]??1,laborMultiplier=(technology.aquatic_labor_multiplier_by_system||{})[systemId]??1,grossOutput=entitlement*efficiency,processing=Math.min(1,fishing.processing_survival*technology.processing_survival_multiplier),storage=Math.min(1,fishing.storage_survival*technology.storage_survival_multiplier),edibleBefore=grossOutput*fishing.edible_fraction,afterProcessing=edibleBefore*processing,edible=afterProcessing*storage,laborCost=kind==="river"?(fishing.river_labor_hours_per_kg_catch??.9):fishing.labor_hours_per_kg_catch;
-      flows.push({systemId,name:`${humanize(kind)} fishing`,domain:"Aquatic",landClass:null,foodId:"food.fish",allocation:efficiency,sourceArea:0,allocatedArea:0,grossInput:grossOutput,grossOutput,conversionLoss:0,inedibleLoss:grossOutput-edibleBefore,processingLoss:edibleBefore-afterProcessing,storageLoss:afterProcessing-edible,edible,labor:grossOutput*laborCost*laborMultiplier,unusedAquatic:entitlement-grossOutput});
-    });
-  }
+  flows.push(...SettlementSolver.aquaticFlows(c,catalog,technology));
   const supply={},losses={conversion:0,inedible:0,processing:0,storage:0};let labor=0;
   flows.forEach(flow=>{supply[flow.foodId]=(supply[flow.foodId]||0)+flow.edible;losses.conversion+=flow.conversionLoss;losses.inedible+=flow.inedibleLoss;losses.processing+=flow.processingLoss;losses.storage+=flow.storageLoss;labor+=flow.labor;});
   return {c,catalog,scenario,technology,cellArea,terrestrial,flows,unusedLand,supply,losses,labor};
-}
-
-function simplexMaximize(a,b,c) {
-  const rows=a.length,variables=c.length,width=variables+rows+1,tableau=Array.from({length:rows+1},()=>Array(width).fill(0)),basis=Array.from({length:rows},(_,i)=>variables+i),epsilon=1e-10;
-  for(let row=0;row<rows;row++){for(let col=0;col<variables;col++)tableau[row][col]=a[row][col];tableau[row][variables+row]=1;tableau[row][width-1]=b[row];}
-  c.forEach((value,col)=>tableau[rows][col]=-value);
-  for(let iteration=0;iteration<10000;iteration++){
-    const entering=tableau[rows].slice(0,-1).findIndex(value=>value < -epsilon);
-    if(entering<0){const solution=Array(variables).fill(0);basis.forEach((basic,row)=>{if(basic<variables)solution[basic]=Math.max(0,tableau[row][width-1]);});return {value:tableau[rows][width-1],solution};}
-    const candidates=[];for(let row=0;row<rows;row++)if(tableau[row][entering]>epsilon)candidates.push([tableau[row][width-1]/tableau[row][entering],basis[row],row]);
-    if(!candidates.length)throw Error("Settlement allocation is unbounded");candidates.sort((left,right)=>left[0]-right[0]||left[1]-right[1]);const leaving=candidates[0][2],pivot=tableau[leaving][entering];tableau[leaving]=tableau[leaving].map(value=>value/pivot);
-    for(let row=0;row<=rows;row++){if(row===leaving)continue;const factor=tableau[row][entering];if(Math.abs(factor)>epsilon)tableau[row]=tableau[row].map((value,col)=>value-factor*tableau[leaving][col]);}basis[leaving]=entering;
-  }
-  throw Error("Settlement allocation did not converge");
-}
-
-function settlementFoodNutrient(food,nutrient) {
-  if(nutrient==="energy")return food.energy_kcal_per_edible_kg;
-  if(nutrient==="protein")return food.protein_kg_per_edible_kg;
-  if(nutrient==="fat")return food.fat_kg_per_edible_kg;
-  if(nutrient==="fibre")return food.fibre_kg_per_edible_kg;
-  return food.is_animal_derived?food.protein_kg_per_edible_kg:0;
-}
-
-function settlementRequirement(species,nutrient) {
-  const values={energy:species.energy_requirement_kcal_per_day,protein:species.protein_requirement_g_per_day/1000,fat:species.fat_requirement_g_per_day/1000,fibre:species.fibre_requirement_g_per_day/1000,animal_derived_protein:species.animal_derived_protein_requirement_g_per_day/1000};return values[nutrient]*365;
-}
-
-function evaluateSettlementInBrowser(ledger,mix) {
-  const speciesIds=Object.keys(mix).filter(id=>mix[id]>0).sort(),foodIds=Object.keys(ledger.supply).filter(id=>ledger.supply[id]>0).sort(),nutrients=["energy","protein","fat","fibre","animal_derived_protein"],variables=speciesIds.flatMap(speciesId=>foodIds.map(foodId=>[speciesId,foodId])),populationIndex=variables.length,count=populationIndex+1,a=[],b=[];
-  const laborCapacityPerPerson=2000,laborRate={};foodIds.forEach(foodId=>{const matching=ledger.flows.filter(flow=>flow.foodId===foodId),edible=matching.reduce((sum,flow)=>sum+flow.edible,0);laborRate[foodId]=edible?matching.reduce((sum,flow)=>sum+flow.labor,0)/edible:0;});
-  foodIds.forEach(foodId=>{const row=Array(count).fill(0);variables.forEach((entry,index)=>{if(entry[1]===foodId)row[index]=1;});a.push(row);b.push(ledger.supply[foodId]);});
-  speciesIds.forEach(speciesId=>{const species=ledger.catalog.species[speciesId];nutrients.forEach(nutrient=>{const requirement=settlementRequirement(species,nutrient);if(requirement<=0)return;const row=Array(count).fill(0);variables.forEach(([owner,foodId],index)=>{if(owner===speciesId)row[index]=-settlementFoodNutrient(ledger.catalog.foods[foodId],nutrient)*(species.food_digestibility[foodId]||0);});row[populationIndex]=requirement*mix[speciesId];a.push(row);b.push(0);});});
-  const laborRow=Array(count).fill(0);variables.forEach(([,foodId],index)=>laborRow[index]=laborRate[foodId]||0);laborRow[populationIndex]=-laborCapacityPerPerson;a.push(laborRow);b.push(0);
-  if(!a.length)return {population:0,allocation:{},unused:{},bindingNutrients:[],bindingFoods:[],activeLabor:0,laborCapacity:0,laborCapacityUtilization:null};const primaryObjective=Array(count).fill(0);primaryObjective[populationIndex]=1;const primary=simplexMaximize(a,b,primaryObjective),primaryPopulation=Math.max(0,primary.solution[populationIndex]),objective=Array(count).fill(0),potentialLabor=Math.max(ledger.labor,1);variables.forEach(([,foodId],index)=>objective[index]=-((laborRate[foodId]||0)/potentialLabor+.001/ledger.supply[foodId]));objective[populationIndex]=1e6;const secondary=simplexMaximize(a,b,objective),secondaryPopulation=Math.max(0,secondary.solution[populationIndex]),solved=Math.abs(secondaryPopulation-primaryPopulation)<=Math.max(1e-6,primaryPopulation*1e-9)?secondary:primary,population=Math.max(0,solved.solution[populationIndex]),allocation={};speciesIds.forEach(id=>allocation[id]={});variables.forEach(([speciesId,foodId],index)=>allocation[speciesId][foodId]=Math.max(0,solved.solution[index]));
-  const unused={},bindingFoods=[];foodIds.forEach(foodId=>{const used=speciesIds.reduce((sum,id)=>sum+(allocation[id][foodId]||0),0);unused[foodId]=Math.max(0,ledger.supply[foodId]-used);if(unused[foodId]<1e-7)bindingFoods.push(foodId);});
-  const bindingNutrients=[];speciesIds.forEach(speciesId=>{const species=ledger.catalog.species[speciesId];nutrients.forEach(nutrient=>{const requirement=settlementRequirement(species,nutrient);if(requirement<=0)return;const total=foodIds.reduce((sum,foodId)=>sum+(allocation[speciesId][foodId]||0)*(species.food_digestibility[foodId]||0)*settlementFoodNutrient(ledger.catalog.foods[foodId],nutrient),0),target=requirement*mix[speciesId]*population;if(Math.abs(total-target)<=Math.max(1e-7,Math.abs(target)*1e-8))bindingNutrients.push(`${speciesId}:${nutrient}`);});});
-  const activeLabor=variables.reduce((sum,[speciesId,foodId])=>sum+(allocation[speciesId][foodId]||0)*(laborRate[foodId]||0),0),laborCapacity=population*laborCapacityPerPerson;
-  return {population,allocation,unused,bindingNutrients,bindingFoods,speciesIds,activeLabor,laborCapacity,laborCapacityUtilization:laborCapacity?activeLabor/laborCapacity:null};
 }
 
 function renderSettlement() {
   if(!state.world?.carrying_capacity_catalog)return;const empty=state.selectedIndex===null;$("settlementEmpty").hidden=!empty;$("settlementResults").hidden=empty;if(empty){$("settlementCellLabel").textContent="Select a world cell to begin.";return;}
   const ledger=settlementProductionLedger(state.selectedIndex),totalPercent=Object.values(state.settlementMix).reduce((sum,value)=>sum+value,0),valid=Math.abs(totalPercent-100)<1e-9&&Object.values(state.settlementMix).some(value=>value>0)&&Object.values(state.settlementMix).every(value=>value>=0);$("settlementMixTotal").textContent=`${compactNumber(totalPercent,1)}% total`;$("settlementMixTotal").style.color=valid?"":"#e1ab91";$("settlementInvalid").hidden=valid;
   const c=ledger.c;$("settlementCellLabel").textContent=`Cell ${c.x_index}, ${c.y_index} · ${c.world_x_km.toFixed(0)} km E · ${c.world_y_km.toFixed(0)} km S · ${ledger.terrestrial?climateLabel(c):"open water"}`;
-  if(!valid){$("settlementPopulation").textContent="—";return;}const mix=Object.fromEntries(Object.entries(state.settlementMix).map(([id,value])=>[id,value/100])),result=evaluateSettlementInBrowser(ledger,mix),population=result.population,totalSupply=Object.values(ledger.supply).reduce((a,b)=>a+b,0),totalUnused=Object.values(result.unused).reduce((a,b)=>a+b,0),binding=result.bindingNutrients.map(item=>{const [species,nutrient]=item.split(":");return `${ledger.catalog.species[species].name} ${humanize(nutrient)}`;});
+  if(!valid){$("settlementPopulation").textContent="—";return;}const mix=Object.fromEntries(Object.entries(state.settlementMix).map(([id,value])=>[id,value/100])),result=SettlementSolver.evaluate(ledger,mix),population=result.population,totalSupply=Object.values(ledger.supply).reduce((a,b)=>a+b,0),totalUnused=Object.values(result.unused).reduce((a,b)=>a+b,0),binding=result.bindingNutrients.map(item=>{const [species,nutrient]=item.split(":");return `${ledger.catalog.species[species].name} ${humanize(nutrient)}`;});
   $("settlementPopulation").textContent=Math.floor(population).toLocaleString();$("settlementPopulationDetail").textContent=`${compactNumber(population,1)} people · fixed requested composition`;$("settlementBinding").textContent=binding.length?binding.slice(0,2).join(" + "):"No positive capacity";$("settlementWarning").textContent=population?`${result.bindingFoods.length} food stream${result.bindingFoods.length===1?"":"s"} fully allocated · ${compactNumber((result.laborCapacityUtilization||0)*100,1)}% labor capacity used`:"This composition is nutritionally or labor infeasible here";$("settlementUtilization").textContent=totalSupply?`${compactNumber((totalSupply-totalUnused)/totalSupply*100,1)}%`:"0%";$("settlementLabor").textContent=population?compactNumber(result.activeLabor/population,0):"—";
   const speciesHolder=$("settlementPopulationBySpecies");speciesHolder.replaceChildren();result.speciesIds.forEach(speciesId=>{const species=ledger.catalog.species[speciesId],card=document.createElement("div");card.className="capacity-nutrient";card.innerHTML=`<div><span>${escapeHtml(species.name)}</span><strong>${compactNumber(population*mix[speciesId],1)} people</strong></div><div class="capacity-track"><i style="width:${mix[speciesId]*100}%"></i></div><small>${compactNumber(mix[speciesId]*100,1)}% fixed share</small>`;speciesHolder.appendChild(card);});
   const activeFoods=Object.keys(ledger.supply).filter(foodId=>ledger.supply[foodId]>0),foodHolder=$("settlementFoods");foodHolder.innerHTML=`<table><thead><tr><th>Food</th><th>Supply kg</th>${result.speciesIds.map(id=>`<th>${escapeHtml(ledger.catalog.species[id].name)} kg</th>`).join("")}<th>Unused kg</th></tr></thead><tbody>${activeFoods.map(foodId=>`<tr><td>${escapeHtml(ledger.catalog.foods[foodId].name)}</td><td>${compactNumber(ledger.supply[foodId],1)}</td>${result.speciesIds.map(id=>`<td>${compactNumber(result.allocation[id][foodId]||0,1)}</td>`).join("")}<td class="unused">${compactNumber(result.unused[foodId]||0,1)}</td></tr>`).join("")||`<tr><td colspan="4">No food production in this cell.</td></tr>`}</tbody></table>`;$("settlementFoodSummary").textContent=`${compactNumber(totalSupply,0)} kg stored edible supply`;
@@ -1271,25 +1226,6 @@ function updateSettlementMixControls(activeSpeciesId=null) {
 
 function populateSettlementControls() {
   const catalog=state.world.carrying_capacity_catalog,populate=(id,records,current)=>{const select=$(id);select.replaceChildren();Object.entries(records).forEach(([key,value])=>{const option=document.createElement("option");option.value=key;option.textContent=value.name;option.selected=key===current;select.appendChild(option);});};populate("settlementScenario",catalog.scenarios,state.settlementScenario);populate("settlementTechnology",catalog.technologies,state.settlementTechnology);const holder=$("settlementMix");holder.replaceChildren();Object.entries(catalog.species).forEach(([speciesId,species])=>{if(!(speciesId in state.settlementMix))state.settlementMix[speciesId]=0;const row=document.createElement("div"),label=document.createElement("label"),name=document.createElement("span"),field=document.createElement("span"),input=document.createElement("input"),lock=document.createElement("button");row.className="settlement-mix-row";row.dataset.speciesId=speciesId;name.textContent=species.name;label.appendChild(name);field.className="settlement-mix-field";input.type="number";input.min="0";input.max="100";input.step="0.1";input.setAttribute("aria-label",`${species.name} percentage`);input.addEventListener("input",()=>{setSettlementShare(speciesId,Number(input.value));updateSettlementMixControls(speciesId);renderSettlement();});input.addEventListener("change",()=>updateSettlementMixControls());field.appendChild(input);label.appendChild(field);lock.type="button";lock.className="settlement-lock";lock.addEventListener("click",()=>{if(state.settlementMixLocks.has(speciesId))state.settlementMixLocks.delete(speciesId);else state.settlementMixLocks.add(speciesId);updateSettlementMixControls();});row.append(label,lock);holder.appendChild(row);});updateSettlementMixControls();
-}
-
-function renderSpeciesInspector(cell, biome) {
-  if (!cell || !speciesCatalog) return;
-  const realm=$("speciesRealm").value, report=SpeciesInspector.inspect(speciesCatalog,cell,realm,biome);
-  $("biomeSubtype").textContent=report.hierarchy.subtype;
-  $("biomeHabitats").textContent=report.hierarchy.habitats.length?`Possible habitat patches: ${report.hierarchy.habitats.join(" · ")}`:"No additional habitat patch identified at 25 km resolution";
-  $("biomeIndicators").textContent=report.indicators.length?`Illustrative ${report.hierarchy.subtype} candidates: ${report.indicators.map(item=>item.name).join(" · ")}`:"No characteristic species identified by this coarse screen";
-  const guild=$("speciesGuild").value, search=$("speciesSearch").value.trim().toLowerCase();
-  const shown=report.results.filter(item=>(guild==="ALL"||item.guild===guild)&&(!search||`${item.name} ${item.role} ${item.resourceTags} ${item.id}`.toLowerCase().includes(search)));
-  $("speciesCount").textContent=`${shown.length} climate candidates${realm==="UNASSIGNED"?" across unassigned realms":" in this realm scenario"} · showing ${Math.min(shown.length,30)} ranked matches`;
-  const list=$("speciesResults");list.replaceChildren();
-  for(const item of shown.slice(0,30)){
-    const details=document.createElement("details"),summary=document.createElement("summary"),meta=document.createElement("small"),notes=document.createElement("p"),limits=document.createElement("p");
-    details.className="species-result";summary.textContent=`${item.name} · ${item.score.toFixed(2)}`;
-    meta.textContent=`${item.guild.replaceAll("_"," ")} · ${item.id} · ${item.role}`;summary.appendChild(meta);
-    notes.textContent=item.notes;limits.textContent=item.flags.length?`Unresolved: ${item.flags.join("; ")}`:"Broad habitat screen passes; local presence remains unresolved.";
-    details.append(summary,notes,limits);list.appendChild(details);
-  }
 }
 
 function inspectCell(index) {
@@ -1371,7 +1307,6 @@ function inspectCell(index) {
   $("carbonCapacity").textContent=noSoil?"—":`${c.carbon_storage_capacity_kg_m2.toFixed(1)} kg/m²`;
   const openWater=c.biome_code===0, biome=state.world.biome_names[c.biome_code];
   $("biomeName").textContent=humanize(biome); $("vegetationSummary").textContent=openWater?"No terrestrial vegetation":`${c.potential_productivity_kg_m2_year.toFixed(2)} kg/m²/year potential productivity`;
-  renderSpeciesInspector(c,biome);
   $("growingSeason").textContent=openWater?"—":`${Math.round(c.growing_season_fraction*12)} months`;
   $("plantResources").textContent=openWater?"—":`${Math.round(c.vegetation_moisture_availability*100)}% moisture · ${Math.round(c.vegetation_nutrient_availability*100)}% nutrients`;
   $("growthFormCover").textContent=openWater?"—":`${Math.round(c.tree_cover_fraction*100)} / ${Math.round(c.shrub_cover_fraction*100)} / ${Math.round(c.grass_cover_fraction*100)}% tree/shrub/grass`;
@@ -1584,6 +1519,7 @@ function continuousLegendGradient(colorFunction,stats,breakpoints=[]) {
 
 function updateMapLegend() {
   if(!state.world)return;
+  ProductionMapOverlay.updateSelection(state.selectedIndex);
   const definition=activeLayerDefinition(),field=definition.field,value=state.selectedIndex===null?null:state.world.cell_columns[field]?.[state.selectedIndex];
   $("activeLayerLabel").textContent=definition.label;
   $("legendUnit").textContent=definition.legend;
@@ -1999,14 +1935,17 @@ function renderAtlas() {
   if(state.atlasSubsystem==="all")renderAtlasOverview(graph);else renderAtlasSubsystem(graph);
 }
 
-function setWorkspaceView(view) {
-  state.view=view;const atlas=view==="atlas",capacity=view==="capacity",settlement=view==="settlement";
-  if((capacity||settlement)&&state.selectedRiverSegmentId!==null){clearRiverSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
-  if((capacity||settlement)&&state.selectedConnectionId!==null){clearConnectionSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
+function setWorkspaceView(view, ledgerMode) {
+  state.view=view;const atlas=view==="atlas",capacity=view==="capacity",settlement=view==="settlement",ledger=view==="production";
+  if((capacity||settlement||ledger)&&state.selectedRiverSegmentId!==null){clearRiverSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
+  if((capacity||settlement||ledger)&&state.selectedConnectionId!==null){clearConnectionSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
   if(atlas){const node=selectedAtlasNode();if(node){state.atlasSubsystem=node.subsystem;state.atlasNode=node.id;}}
   document.body.classList.toggle("atlas-mode",atlas);document.body.classList.toggle("capacity-mode",capacity);document.body.classList.toggle("settlement-mode",settlement);$("atlasPanel").hidden=!atlas;$("capacityPanel").hidden=!capacity;$("settlementPanel").hidden=!settlement;
   $("showMapView").classList.toggle("active",view==="map");$("showAtlasView").classList.toggle("active",atlas);$("showCapacityView").classList.toggle("active",capacity);$("showSettlementView").classList.toggle("active",settlement);$("resetView").hidden=view!=="map";
-  if(atlas)renderAtlas();else if(capacity)renderCapacity();else if(settlement)renderSettlement();else draw();
+  document.body.classList.toggle("ledger-mode",ledger);
+  $("productionLedgerPanel").hidden=!ledger;
+  $("showProductionLedger").classList.toggle("active",ledger);
+  if(atlas)renderAtlas();else if(capacity)renderCapacity();else if(settlement)renderSettlement();else if(ledger)ProductionLedgerView.render(state.world,materializeCell(state.selectedIndex),ledgerMode);else draw();
   requestAnimationFrame(resize);
 }
 
@@ -2034,7 +1973,10 @@ canvas.addEventListener("pointermove",e=>{
     else if(labelHit){const name=geographicName(labelHit.id),parent=geographicName(geographicFeature(labelHit.id)?.parent_id);readout.innerHTML=`<strong>${escapeHtml(name.endonym)} · ${escapeHtml(humanize(name.kind))}</strong>${parent?`${escapeHtml(parent.endonym)} Ocean<br>`:""}Click to pin this feature`;}
     else if(connectionHit){const edge=connectionById(connectionHit.connectionId);readout.innerHTML=`<strong>Potential connection · ${compactNumber(edge.distance_km,0)} km</strong>${escapeHtml(edge.eligible_modes.map(humanize).join(" · "))}<br>Click to inspect`;}
     else if(riverHit){const segment=riverSegmentById(riverHit.segmentId);readout.innerHTML=`<strong>Major river · segment ${segment.id}</strong>${compactNumber(segment.mean_discharge_m3_s,1)} m³/s mean · reach ${riverHit.reachIndex+1}<br>Click to inspect`;}
-    else readout.innerHTML=`<strong>${escapeHtml(activeLayerValue(index))}</strong>cell ${cells.x_index[index]}, ${cells.y_index[index]} · ${state.world.cell_width_km}×${state.world.cell_height_km} km`;
+    else {
+      const production=ProductionMapOverlay.describe(index);
+      readout.innerHTML=`<strong>${escapeHtml(activeLayerValue(index))}</strong>cell ${cells.x_index[index]}, ${cells.y_index[index]} · ${state.world.cell_width_km}×${state.world.cell_height_km} km${production?`<br>${escapeHtml(production)}`:""}`;
+    }
     const x=Math.min(rect.width-190,Math.max(10,e.clientX-rect.left+16)),y=Math.min(rect.height-82,Math.max(10,e.clientY-rect.top+16));readout.style.transform=`translate(${x}px,${y}px)`;
   }
   if(state.measurementActive&&state.measurementStart&&!state.measurementEnd&&!state.dragging){state.measurementPreview=screenToWorldPoint(e.clientX,e.clientY);updateMeasurementPanel();draw();}
@@ -2100,6 +2042,11 @@ $("showMapView").addEventListener("click",()=>setWorkspaceView("map"));
 $("showAtlasView").addEventListener("click",()=>setWorkspaceView("atlas"));
 $("showCapacityView").addEventListener("click",()=>setWorkspaceView("capacity"));
 $("showSettlementView").addEventListener("click",()=>setWorkspaceView("settlement"));
+$("showProductionLedger").addEventListener("click",()=>setWorkspaceView("production"));
+$("openCellLedger").addEventListener("click",()=>setWorkspaceView("production",ProductionMapOverlay.modeId));
+$("openOverlayLedger").addEventListener("click",()=>setWorkspaceView("production",ProductionMapOverlay.modeId));
+$("productionOverlay").addEventListener("change",event=>ProductionMapOverlay.activate(state.world,event.target.value,draw,()=>state.selectedIndex));
+$("ledgerChooseCell").addEventListener("click",()=>setWorkspaceView("map"));
 $("capacityChooseCell").addEventListener("click",()=>setWorkspaceView("map"));
 $("capacitySelectCell").addEventListener("click",()=>setWorkspaceView("map"));
 $("capacitySpecies").addEventListener("change",event=>{state.capacitySpecies=event.target.value;renderCapacity();});
@@ -2112,13 +2059,23 @@ $("settlementTechnology").addEventListener("change",event=>{state.settlementTech
 $("settlementEqualMix").addEventListener("click",equalizeSettlementMix);
 $("settlementResetMix").addEventListener("click",resetSettlementMix);
 document.querySelectorAll("[data-inspector-tab]").forEach(button=>button.addEventListener("click",()=>setInspectorTab(button.dataset.inspectorTab)));
-for(const guild of SpeciesInspector.guilds){const option=document.createElement("option");option.value=guild;option.textContent=guild.replaceAll("_"," ");$("speciesGuild").appendChild(option);}
-for(const id of ["speciesRealm","speciesGuild","speciesSearch"]){$(id).addEventListener(id==="speciesSearch"?"input":"change",()=>{if(state.selectedIndex!==null){const cell=materializeCell(state.selectedIndex);renderSpeciesInspector(cell,state.world.biome_names[cell.biome_code]);}});}
 $("layerSearch").addEventListener("input",filterLayers);
 $("layerCategory").addEventListener("change",filterLayers);
 $("toggleControls").addEventListener("click",()=>document.body.classList.toggle("controls-open"));
 window.addEventListener("keydown",event=>{if(event.key!=="Escape")return;if(state.measurementActive){event.preventDefault();clearMeasurement(true);}else if(state.selectedGeographicFeatureId){event.preventDefault();state.selectedGeographicFeatureId=null;if(state.selectedIndex!==null)inspectCell(state.selectedIndex);draw();}});
 window.addEventListener("resize",resize);
-
-fetch("../output/world.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).then(world=>{WorldColumns.expand(world);state.world=world;sailingRouter=SailingRouter.create(world);state.seaLevel=world.sea_level_m;$("worldMeta").textContent=`SEED ${world.seed} · ${world.grid_width}×${world.grid_height} CELLS · ${world.cell_width_km} KM RESOLUTION · ${(world.summary.land_fraction*100).toFixed(1)}% LAND`;populateCapacityControls();populateSettlementControls();populateResourceSelector();syncLayerAvailability();renderNetworkSummary();rebuildRasters();updateMapLegend();updateRiverInteractionState();filterLayers();setInspectorTab("summary");$("loading").hidden=true;resize();const params=new URLSearchParams(location.search),match=/^(\d+),(\d+)$/.exec(params.get("cell")||"");if(match){const x=Number(match[1]),y=Number(match[2]);if(x<world.grid_width&&y<world.grid_height){inspectCell(y*world.grid_width+x);const view=params.get("view");if(["atlas","capacity","settlement"].includes(view))setWorkspaceView(view);}}}).catch(error=>{console.error(error);$("loading").hidden=true;$("error").hidden=false;});
-fetch("../backend/data/species_catalog.json",{cache:"no-store"}).then(response=>{if(!response.ok)throw Error(response.status);return response.json();}).then(catalog=>{speciesCatalog=catalog;$("speciesCount").textContent=`${catalog.species.length} catalogue species ready · select a cell`;if(state.selectedIndex!==null){const cell=materializeCell(state.selectedIndex);renderSpeciesInspector(cell,state.world.biome_names[cell.biome_code]);}}).catch(error=>{$("speciesCount").textContent=`Species catalogue unavailable: ${error.message}`;});
+fetch("../output/world.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).then(world=>{
+  WorldColumns.expand(world);state.world=world;sailingRouter=SailingRouter.create(world);state.seaLevel=world.sea_level_m;$("productionOverlay").disabled=false;
+  $("worldMeta").textContent=`SEED ${world.seed} · ${world.grid_width}×${world.grid_height} CELLS · ${world.cell_width_km} KM RESOLUTION · ${(world.summary.land_fraction*100).toFixed(1)}% LAND`;
+  populateCapacityControls();populateSettlementControls();populateResourceSelector();syncLayerAvailability();renderNetworkSummary();rebuildRasters();updateMapLegend();updateRiverInteractionState();filterLayers();setInspectorTab("summary");$("loading").hidden=true;resize();
+  const params = new URLSearchParams(location.search);
+  const match = /^(\d+),(\d+)$/.exec(params.get("cell") || "");
+  if (match) {
+    const x = Number(match[1]), y = Number(match[2]);
+    if (x < world.grid_width && y < world.grid_height) {
+      inspectCell(y * world.grid_width + x);
+      const view = params.get("view");
+      if (["atlas", "capacity", "settlement", "production"].includes(view)) setWorkspaceView(view);
+    }
+  }
+}).catch(error=>{console.error(error);$("loading").hidden=true;$("error").hidden=false;});

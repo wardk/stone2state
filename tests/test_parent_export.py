@@ -58,6 +58,28 @@ class ParentExportTests(unittest.TestCase):
         self.assertEqual([round(self.parent["cell_columns"]["shore_dry_land_fraction"][index], 4)
                           for index in non_ocean], shore["values"])
 
+    def test_landscape_mosaic_aligns_vegetation_terrain_and_streams(self):
+        source = TileSource(parent_from_export(self.parent))
+        centre = (source.tiles.width // 2, source.tiles.height // 2)
+        landscape = source.mosaic_view(*centre, "landscape")
+        biome = source.mosaic_view(*centre, "biome")
+        terrain = source.mosaic_view(*centre, "terrain")
+        tree_cover = source.mosaic_view(*centre, "tree_cover")
+        self.assertEqual(landscape["values"], biome["values"])
+        self.assertEqual(landscape["water"], terrain["water"])
+        self.assertEqual(landscape["streams"], terrain["streams"])
+        self.assertEqual(landscape["downstream"], terrain["downstream"])
+        self.assertTrue(all(
+            (actual is None and expected is None)
+            or (actual is not None and expected is not None
+                and abs(actual - expected) <= 0.001)
+            for actual, expected in zip(landscape["tree_cover"], tree_cover["values"])))
+        self.assertTrue(all(
+            (actual is None and expected is None)
+            or (actual is not None and expected is not None
+                and abs(actual - expected) <= 0.051)
+            for actual, expected in zip(landscape["elevation_m"], terrain["values"])))
+
     def test_stale_river_contract_is_rebuilt_on_load(self):
         stale = dict(self.parent)
         stale["river_contract"] = {"version": "parent-river-contract-2"}
@@ -90,6 +112,8 @@ class ParentExportTests(unittest.TestCase):
         self.assertNotEqual(first, parent_fingerprint(parent_from_export(changed)))
 
     def test_local_soil_uses_terrain_water_and_parent_inputs(self):
+        import numpy as np
+
         source = TileSource(parent_from_export(self.parent))
         land = next((x, y) for y in range(source.tiles.height)
                     for x in range(source.tiles.width)
@@ -101,9 +125,9 @@ class ParentExportTests(unittest.TestCase):
         self.assertTrue((soil.depth_m[~tile.is_water] >= 0).all())
         self.assertTrue((soil.depth_m[tile.is_water] == 0).all())
         self.assertTrue((soil.soil_class_code[tile.is_water] == 0).all())
-        self.assertTrue((soil.sand_fraction[~tile.is_water]
-                         + soil.silt_fraction[~tile.is_water]
-                         + soil.clay_fraction[~tile.is_water] == 1).all())
+        dry = ~tile.is_water
+        np.testing.assert_allclose(soil.sand_fraction[dry] + soil.silt_fraction[dry]
+                                   + soil.clay_fraction[dry], 1.0, rtol=0, atol=1e-15)
         payload = source.tile_payload(*land)
         self.assertEqual(len(payload["soil"]["depth_m"]), 625)
         self.assertEqual(len(payload["soil"]["salinity"]), 625)
@@ -377,7 +401,8 @@ class ParentExportTests(unittest.TestCase):
         local = source.local_view(address[0] * 5 + 2, address[1] * 5 + 2)
         self.assertTrue(any(cell.get("vegetation") for row in local["children"] for cell in row))
         changed = copy.deepcopy(self.parent)
-        changed["cell_columns"]["annual_temperature_c"][address[1] * source.tiles.width + address[0]] += 5
+        # Warm this cold fixture enough to cross the growing threshold.
+        changed["cell_columns"]["annual_temperature_c"][address[1] * source.tiles.width + address[0]] += 10
         modified = TileSource(parent_from_export(changed)).record(*address)["vegetation"]
         self.assertFalse(np.array_equal(vegetation.potential_productivity_kg_m2_year,
                                         modified.potential_productivity_kg_m2_year))
@@ -471,6 +496,7 @@ class ParentExportTests(unittest.TestCase):
         self.assertEqual(len(mosaic["water"]), 125 * 125)
         self.assertEqual(len(mosaic["discharge"]), 125 * 125)
         self.assertEqual(len(mosaic["downstream"]), 125 * 125)
+        self.assertEqual(len(mosaic["inlet_water"]), 125 * 125)
         self.assertTrue(any(flow > 0 for flow in mosaic["discharge"]))
         self.assertTrue(all(target == -1 or 0 <= target < 125 * 125
                             for target in mosaic["downstream"]))
@@ -479,7 +505,7 @@ class ParentExportTests(unittest.TestCase):
                 abs(index // 125 - target // 125)) == 1
             for index, target in enumerate(mosaic["downstream"]) if target >= 0))
         self.assertTrue(any(value is not None for value in mosaic["values"]))
-        for layer in ("terrain", "water", "material", "soil_class", "soil_depth",
+        for layer in ("landscape", "terrain", "water", "material", "soil_class", "soil_depth",
                       "texture", "nutrients", "waterlogging", "biome",
                       "productivity", "tree_cover"):
             self.assertEqual(json.loads(request(

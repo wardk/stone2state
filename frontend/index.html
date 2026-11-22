@@ -6,6 +6,8 @@
   <meta name="description" content="Generate and inspect the interconnected forces shaping a fictional world, from tectonics and climate to resources, population, and settlement.">
   <title>Stone to State — From Bedrock to Civilization</title>
   <link rel="stylesheet" href="style.css?v=overworld-naming-7">
+  <link rel="stylesheet" href="production_ledger.css?v=4">
+  <link rel="stylesheet" href="production_map_overlay.css?v=1">
 </head>
 <body>
   <header>
@@ -16,11 +18,10 @@
       <button id="showAtlasView" type="button">Trace model</button>
       <button id="showCapacityView" type="button">Capacity</button>
       <button id="showSettlementView" type="button">Settlement</button>
+      <button id="showProductionLedger" type="button">Production ledger</button>
     </div>
     <a class="legacy-link" href="../frontend-legacy/">Legacy</a>
-    <a class="legacy-link" href="dossier/">The living sky ↗</a>
-    <a class="legacy-link" href="refinement.html">Refinement ↗</a>
-    <a class="legacy-link" href="regional.html">125 km view ↗</a>
+    <nav class="module-nav" aria-label="Modules"><a href="nature/">Fauna &amp; Flora</a><a href="refinement.html">Local landscape</a><a href="regional.html">Regional landscape</a><a href="dossier/">Living sky</a></nav>
     <button id="resetView" class="quiet-button" type="button">Reset map</button>
   </header>
   <main>
@@ -119,6 +120,16 @@
       </section>
       <section>
         <p class="eyebrow">OVERLAYS</p>
+        <label class="production-overlay-select">Managed farming potential
+          <select id="productionOverlay" class="resource-selector" disabled>
+            <option value="">Off</option>
+            <option value="irrigated_rice_terrace">Rice terraces</option>
+            <option value="andean_bench">Andean benches</option>
+            <option value="flood_recession">Flood-recession cropping</option>
+            <option value="sluice_managed_fields">Sluice-managed fields</option>
+          </select>
+        </label>
+        <p id="productionOverlayStatus" class="hint" role="status" hidden></p>
         <label class="toggle"><input id="showCoastline" type="checkbox" checked><span></span>Coastline &amp; land/ocean tint</label>
         <label class="toggle"><input id="showBoundaries" type="checkbox" checked><span></span>Plate boundaries</label>
         <label class="toggle"><input id="showBoundaryTypes" type="checkbox" checked><span></span>Boundary types</label>
@@ -175,6 +186,15 @@
         <div id="legendSecondary" class="legend-secondary" hidden>
           <div class="legend-secondary-heading"><span>Ocean cells</span><small>same rainfall values · marine palette</small></div>
           <div id="legendSecondaryRamp" class="legend-ramp"></div>
+        </div>
+        <div id="productionOverlayLegend" class="legend-secondary production-overlay-legend" hidden>
+          <strong id="productionOverlayTitle"></strong>
+          <div id="productionOverlayBands" class="production-overlay-bands"></div>
+          <p id="productionOverlayNote"></p>
+          <div class="production-overlay-selection">
+            <span id="productionOverlayCell"></span>
+            <button id="openOverlayLedger" class="quiet-button" type="button" disabled>Open ledger</button>
+          </div>
         </div>
       </div>
       <div id="hoverReadout" class="hover-readout" hidden></div>
@@ -243,6 +263,34 @@
             <span id="capacityCalibration">Provisional fixture values</span>
           </section>
         </div>
+      </div>
+      <div id="productionLedgerPanel" class="capacity-panel" hidden>
+        <div class="capacity-toolbar">
+          <div><h1>Production ledger</h1><p id="ledgerCellLabel" class="capacity-cell-label">Select a world cell to begin.</p></div>
+          <div class="ledger-actions">
+            <button id="ledgerDownload" class="quiet-button" type="button" disabled>Download Markdown</button>
+            <button id="ledgerChooseCell" class="quiet-button" type="button">Choose a cell on the map</button>
+          </div>
+        </div>
+        <div class="ledger-scenario">
+          <label>Production scenario <select id="ledgerMode"><option value="baseline">Rain-fed baseline</option></select></label>
+          <label id="ledgerIrrigation" hidden><span id="ledgerWaterAreaLabel">Assumed irrigable hectares</span><input id="ledgerIrrigableHa" type="number" min="0" step="any" placeholder="0"></label>
+        </div>
+        <details id="ledgerSeedAccess" class="ledger-method" hidden>
+          <summary id="ledgerSeedSummary">Assumed seed access</summary>
+          <div id="ledgerSeedChoices" class="ledger-seeds"></div>
+        </details>
+        <div id="ledgerMethod" class="ledger-method">
+          <p>Rain-fed hand cultivation, basic storage, mature orchards, and available seed. Yields, losses, labor, and energy density use provisional food-system defaults.</p>
+          <details><summary>How the comparison works</summary>
+            <p>Catalogue yield is the reference yield multiplied by the technology factor and the lowest environmental response. The crop rows show the bounds, tapers, and inputs for each response. Seasonal temperature range is twice the exported amplitude. Rainfall seasonality is one minus the driest season’s rainfall divided by the mean seasonal rainfall, with a 1 mm denominator floor.</p>
+            <p>Soil moisture uses a tile-scale proxy, adjusted upward on wet ground using waterlogging. Moisture outside the preferred band reduces yield gradually. Low mineral nutrient supply reduces yield toward the food system’s floor. Above the crop’s optimum, nutrient supply carries no extra penalty.</p>
+            <p>Each estimate starts with the same reference-portfolio hectare budgets. Published catalogue products link crops to food systems and eligible land. Crops are ranked by stored calories per hectare, or stored feed per hectare for forage. A candidate takes available hectares up to its system budget. Rice draws from wet ground beyond the root reserve. The root budget is sized from wet ground and can draw on spare field hectares for dry-ground roots. Empty budgets stay unused. The generic estimate uses exported generic yields and the same harvest accounting.</p>
+            <p>Totals cover terrestrial crops. Clover and oak mast appear as feed. Both estimates use rounded 25 km export data and are independent of settlement carrying capacity.</p>
+          </details>
+        </div>
+        <p id="ledgerStatus" class="ledger-status" role="status"></p>
+        <div id="ledgerResults"></div>
       </div>
       <div id="settlementPanel" class="capacity-panel settlement-panel" hidden>
         <div class="capacity-toolbar">
@@ -438,20 +486,6 @@
           <span>POTENTIAL NATURAL VEGETATION</span><strong id="biomeName">—</strong>
           <small id="vegetationSummary">—</small>
         </div>
-        <section class="species-card" aria-label="Species inspector">
-          <span class="species-eyebrow">BIOME HIERARCHY &amp; SPECIES</span>
-          <strong id="biomeSubtype">—</strong>
-          <small id="biomeHabitats">—</small>
-          <small id="biomeIndicators">—</small>
-          <div class="species-controls">
-            <label>Realm <select id="speciesRealm"><option value="UNASSIGNED">Unassigned · all realms</option><option value="REALM_MAIN_A">Continental heartland</option><option value="REALM_MAIN_B">Tropical mainland</option><option value="REALM_TROP_ISO">Isolated tropical land</option><option value="REALM_ANCIENT_ISO">Ancient isolated land</option><option value="REALM_VOLCANIC_ARC">Volcanic arc</option></select></label>
-            <label>Guild <select id="speciesGuild"><option value="ALL">All guilds</option></select></label>
-            <label class="species-search">Search <input id="speciesSearch" type="search" placeholder="Name, role, tag"></label>
-          </div>
-          <p id="speciesCount" class="species-count">Loading species catalogue…</p>
-          <div id="speciesResults" class="species-results"></div>
-          <p class="species-scope">Climate-screened candidates ranked by broad habitat evidence. Realm is a scenario choice; local niches, food webs, presence, and abundance remain unresolved.</p>
-        </section>
         <dl>
           <div><dt>Growing season</dt><dd id="growingSeason"></dd></div>
           <div><dt>Plant resources</dt><dd id="plantResources"></dd></div>
@@ -464,6 +498,7 @@
           <small id="foodPotentialSummary">—</small>
         </div>
         <div id="foodPotentialCategories" class="food-potential-categories"></div>
+        <button id="openCellLedger" class="quiet-button" type="button">Open this cell’s production ledger</button>
         <p class="food-potential-scope">Potential per compatible hectare. Carrying capacity also applies deterministic field, wet-ground, upland, and orchard land fractions. Natural vegetation biomass is not used as crop yield.</p>
         <div class="resource-potential-card">
           <span>SELECTED RESOURCE POTENTIAL</span><strong id="resourcePotentialName">—</strong>
@@ -481,7 +516,11 @@
   </main>
   <script src="world_columns.js?v=1"></script>
   <script src="sailing.js?v=1"></script>
-  <script src="species_inspector.js?v=1"></script>
-  <script src="app.js?v=refinement-navigation-1"></script>
+  <script src="production_ledger.js?v=6"></script>
+  <script src="settlement_solver.js?v=2"></script>
+  <script src="production_population.js?v=2"></script>
+  <script src="production_ledger_view.js?v=9"></script>
+  <script src="production_map_overlay.js?v=2"></script>
+  <script src="app.js?v=production-diet-1"></script>
 </body>
 </html>

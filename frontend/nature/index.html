@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fauna &amp; Flora · Stone to State</title>
+  <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../"><span>S</span><strong>Stone to State</strong></a><span class="module-name">FAUNA &amp; FLORA</span><a class="back" href="../">All modules</a></header>
+  <main>
+    <p id="catalogPreview" role="status" hidden>Draft catalogue preview · <a href="./">Open the published catalogue</a></p>
+    <div class="intro"><div><p class="eyebrow">ECOLOGY AT TWO SCALES</p><h1>Fauna &amp; Flora</h1><p>Explore a species across the world, or inspect the habitat mosaic of a place.</p></div><p id="status" role="status">Loading world and catalogue…</p></div>
+    <div class="tabs" role="tablist" aria-label="Ecology view"><button id="rangeTab" role="tab" aria-controls="rangeView" aria-selected="true">Species range <small>25 × 25 km</small></button><button id="habitatTab" role="tab" aria-controls="habitatView" aria-selected="false">Habitat community <small>stitched 1 × 1 km</small></button></div>
+    <section id="rangeView" class="workspace" role="tabpanel" aria-labelledby="rangeTab">
+      <aside class="panel sidebar"><p class="eyebrow">01 / SPECIES</p><h2>Choose a species</h2><label class="field">Search catalogue<input id="speciesSearch" type="search" placeholder="Name, role, or ID" autocomplete="off"></label><label class="field">Group<select id="speciesGroup"><option value="all">All life</option><option value="flora">Flora</option><option value="fauna">Fauna &amp; other life</option></select></label><div id="speciesChoices" class="choices" aria-label="Species choices"></div><p id="catalogueCount" class="fine"></p></aside>
+      <div class="panel map-panel"><div class="panel-head"><div><p class="eyebrow">MODELED DISTRIBUTION</p><h2 id="rangeMapTitle">World range</h2></div><span>25 km cells</span></div><canvas id="rangeMap" aria-label="World map of the selected species range"></canvas><div class="legend"><span><i class="swatch reached"></i>Suitable within modeled range</span><span><i class="swatch outside"></i>Suitable outside range</span><span><i class="swatch range"></i>Modeled region</span></div><p class="fine">Click a cell for its evidence. The world wraps east–west.</p></div>
+      <aside class="panel findings"><p class="eyebrow">SPECIES ACCOUNT</p><h2 id="speciesName">Select a species</h2><p id="speciesRole" class="role"></p><dl id="speciesFacts" class="facts"></dl><p id="speciesNotes" class="notes"></p><hr><p class="eyebrow">SELECTED WORLD CELL</p><div id="rangeCell">Select a cell on the map.</div><p class="fine">Ranges are deterministic geographic hypotheses. Habitat suitability, actual presence, and abundance are different claims.</p></aside>
+    </section>
+    <section id="habitatView" class="workspace" role="tabpanel" aria-labelledby="habitatTab" hidden>
+      <aside class="panel sidebar"><p class="eyebrow">02 / PLACE</p><h2>Choose a landscape</h2><div class="locator-toolbar"><span>WORLD LOCATOR</span><div class="locator-zoom"><button id="locatorZoomOut" type="button" aria-label="Zoom locator out">−</button><output id="locatorZoomLabel">1×</output><button id="locatorZoomIn" type="button" aria-label="Zoom locator in">+</button></div></div><canvas id="locatorMap" aria-label="Zoomable world locator map; click to choose a parent tile, drag to pan"></canvas><p class="locator-hint">Click to choose a tile · drag to pan when zoomed</p><div class="coordinates"><label>E <input id="parentX" type="number" min="0" step="1"></label><label>S <input id="parentY" type="number" min="2" step="1"></label><button id="go" type="button">Go</button></div><div class="steps"><button id="north" type="button">↑ North</button><button id="west" type="button">← West</button><button id="east" type="button">East →</button><button id="south" type="button">↓ South</button></div><p class="fine">Vegetation colours, shaded elevation, lakes, coasts, and streams share one 125 × 125 km map. Relief shading adjusts to the local elevation range for visibility.</p></aside>
+      <div class="panel map-panel"><div class="panel-head"><div><p class="eyebrow">HABITAT MOSAIC</p><h2 id="habitatTitle">125 × 125 km</h2></div><span>1 km cells</span></div><canvas id="habitatMap" aria-label="Stitched one kilometre habitat map"></canvas><div id="habitatLegend" class="legend"></div><p id="habitatHover" class="fine">Select a 1 km cell to inspect its community.</p></div>
+      <aside class="panel findings"><p class="eyebrow">LOCAL COMMUNITY</p><h2 id="habitatName">Select a habitat</h2><p id="habitatFacts" class="role">The list will show species with a plausible local niche inside their modeled range.</p><div class="filters"><label>Group<select id="communityGroup"><option value="all">All life</option><option value="flora">Flora</option><option value="fauna">Fauna &amp; other life</option></select></label><label>Guild<select id="communityGuild"><option value="all">All guilds</option></select></label></div><p id="communityCount" class="fine"></p><div id="communityList" class="community-list"></div><p class="fine">These are habitat candidates, not recorded occupants. Food and host dependencies remain unresolved.</p></aside>
+    </section>
+  </main>
+  <script src="../world_columns.js?v=1"></script><script src="../stream_lines.js?v=2"></script><script src="species_inspector.js?v=1"></script><script src="biogeography.js?v=1"></script><script src="app.js?v=6"></script>
+</body>
+</html>

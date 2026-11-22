@@ -81,6 +81,10 @@ without a halo.
 
 Ocean and lake parents are entirely water. Every edge or corner that touches
 one is open water at its level.
+At a diagonal river mouth, the opposite land tile keeps its rounded open-water
+corner and routes its river to a land-water cell edge inside that tile. At a
+diagonal lake outlet, lake water reaches into the receiving tile and the river
+starts at the inner shore. The parent link and seasonal volume are preserved.
 
 ## Tile interior
 
@@ -111,15 +115,16 @@ The parent river leaves a tile in one of two ways:
 
 | Way | When | What happens |
 | --- | --- | --- |
-| Portal | The tile drains to a land neighbour, or reaches a water body only through a corner. | One outlet cell on an edge or at a corner. |
-| Shore | The tile borders an ocean or lake and drains to it. | The body reaches 1 to 10 km into the tile; the shoreline lies inside it; rivers end where they meet the water. Neighbouring shore tiles derive the depth of a bay from their shared edge, so their shorelines meet. |
+| Portal | The tile drains to a land neighbour. | One outlet cell on an edge or at a corner. |
+| Shore | The tile drains to an ocean or lake it borders or touches at a corner. | The shoreline lies inside it; rivers end where they meet the water. Neighbouring shore tiles derive the depth of a bay from their shared edge, so their shorelines meet. |
 
 Shore water also reaches into land tiles that drain elsewhere. Shared corner
 endpoints round the shore into diagonally touching land tiles. Those water
 cells use the adjoining body's level but do not become a new outlet for the
-parent river. This lets a lake inlet cross a land tile toward the ocean while
-both bodies have a local shoreline. Its inlet channel remains open through
-the shore mask.
+parent river unless the parent link enters or leaves that body. A lake outlet
+joins the land trunk at a recorded edge of its water mask, instead of clearing
+a dry channel across the lake. The local and regional map APIs expose that
+contact so the flow line starts at the shoreline.
 
 ## Shore area in the overworld
 
@@ -188,9 +193,14 @@ terrestrial soil. Older parent files without these fields still serve terrain
 and water but omit soil.
 
 Broad rainfall, slope, and depth guidance is interpolated across parent
-centres. Small variation comes from world coordinates and wraps east to west;
-bedrock type remains a parent-cell identity. The local layer does not force a
-parent mean or route sediment across tiles. The 25 km model continues to own
+centres. Bedrock type remains a parent-cell identity. The 1 km volcanic
+deposit boundary interpolates volcanic bedrock coverage between parent
+centres, with small variation from world coordinates that wraps east to west.
+Calcareous soil uses the same contact refinement, based on the carbonate-rich
+parent cells. Stream deposits and local salinity still determine soil class
+where their rules take precedence.
+Local slope and stream deposition still determine where volcanic material
+is visible at the surface. The 25 km model continues to own
 long-distance sediment supply. These soil rules are provisional. The inspector
 shows their 1 km result; the 5 km aggregate has no soil fields yet.
 
@@ -205,30 +215,41 @@ to the parent, not a conserved physical salt mass. Older parent files without
 the salinity column still serve local soil with zero salinity; re-export to see
 the refined field.
 
-Local mineral nutrients use the overworld parent index as a baseline. The 1 km
-pattern uses bedrock base cations and clay yield,
-temperature-dependent leaching, a volcanic-deposit contribution, and local
-deposition. The local mean can fall below the parent index where values reach
-the upper bound of one; preserving that variation matters more than matching
-the mean of an index exactly. The overworld food target remains authoritative.
+Local mineral nutrients interpolate the overworld index across parent-cell
+centres, with matching values on shared dry tile edges. The 1 km pattern uses
+bedrock base cations and clay yield, temperature-dependent leaching, a
+volcanic-deposit contribution, and local deposition. These local differences
+taper over the last 5 km approaching each tile edge. The interior is adjusted
+toward the parent mean, with some deviation possible when values reach zero or
+one. The overworld food target remains authoritative.
 Older parent files without the nutrient anchor use the local equation alone.
+
+Stream deposits gradually change soil depth, texture, and nutrient supply with
+distance from the channel and local slope. Stronger channels can influence a
+wider corridor. Surface material and soil class retain categorical labels.
+Soil texture blends sand, silt, and clay fractions from neighboring bedrock
+types, with world-coordinate variation shaping the contacts before stream
+deposition and local slope modify the blend.
 
 Local waterlogging now uses the parent's seasonal rainfall pattern, the 1 km
 drainage tree, nearby stream corridors, slope, and soil permeability. The
-overworld waterlogging index sets the tile's broad level; local convergence
-places wetter patches. Values are clipped to zero through one, so a parent at
-an extreme can differ slightly from the local dry-cell mean. The existing
-Waterlogging layer in the inspector displays this revised field. Older parent
+overworld waterlogging index is interpolated across parent-cell centres, with
+local differences from drainage tapering toward shared dry tile edges. This
+keeps parent-tile boundaries from imposing abrupt changes in waterlogging
+stress on vegetation. Local convergence still places wetter patches. The
+dry-cell mean can differ from the parent index near zero or one. Older parent
 files without the waterlogging anchor use the local equation alone.
 
 ## First natural-vegetation tile layer
 
 `backend/tile_vegetation.py` applies the existing potential-vegetation rules
 to each generated 1 km tile. Parent annual temperature, seasonal temperature
-range, and precipitation are interpolated across parent centres. Local ground
-elevation adjusts temperature using the parent climate lapse rate; the 1 km
-mineral soil and narrow stream corridors supply local moisture and nutrient
-conditions. World-addressed smooth variation keeps request order irrelevant.
+range, and precipitation are interpolated across parent centres. Local relief
+adjusts annual temperature using the parent climate lapse rate. The dry-cell
+mean is fitted to the parent temperature while adjoining tiles share a
+temperature at their boundary. The 1 km mineral soil and narrow stream
+corridors supply local moisture and nutrients. World-addressed smooth variation
+keeps request order irrelevant.
 Open-water cells have the `open_water` biome and zero land cover and productivity.
 
 `/api/tile` includes arrays for biome, potential plant growth, cover, moisture,

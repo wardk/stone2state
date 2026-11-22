@@ -216,10 +216,11 @@ class ShoreTileTests(TileCase):
         tile = generate_tile(self.tiles, 4, 0)
         self.assert_valid(tile)
         self.assertEqual((tile.mode, tile_group(self.tiles, tile.interface)),
-                         (PORTAL, "corner_mouth"))
-        self.assertEqual(tile.outlet_cell, (LAST, LAST))
+                         (SHORE, "corner_mouth"))
+        self.assertIsNone(tile.outlet_cell)
         self.assertEqual(float(tile.drainage_level_m[LAST, LAST]), 0.0)
-        self.assertFalse(tile.is_water[LAST, LAST])
+        self.assertTrue(tile.is_water[LAST, LAST])
+        self.assertTrue(tile.hydraulic_water[LAST, LAST])
         self.assertTrue(np.all(tile.water_kind_code[tile.is_water] == 1))
 
     def test_water_a_tile_does_not_drain_to_has_a_shore_without_diverting_its_river(self):
@@ -246,6 +247,27 @@ class ShoreTileTests(TileCase):
 
 
 class LakeTileTests(TileCase):
+    def test_diagonal_lake_outlet_does_not_make_a_dry_spit_through_lake(self):
+        parent = fixture(seed=8)
+        # Replace the ocean corner with land and send the lake outlet into it.
+        parent.elevation.elevation_m[4, 4] = 80.0
+        parent.hydrology.filled_elevation_m[4, 4] = 80.0
+        parent.hydrology.downstream_x[5, 5] = 4
+        parent.hydrology.downstream_y[5, 5] = 4
+        parent.hydrology.downstream_x[4, 4] = 4
+        parent.hydrology.downstream_y[4, 4] = 3
+        tile = generate_tile(TileParent.from_parent(parent), 4, 4)
+        self.assertEqual(tile.interface.inlets[0].kind, LAKE_OUTLET)
+        self.assertEqual(tile.interface.inlets[0].receiver_cell, (LAST, LAST))
+        contact = tile.inlet_cells[0]
+        lake = tile.inlet_water_cells[0]
+        self.assertIsNotNone(lake)
+        self.assertTrue(tile.is_trunk[contact[1], contact[0]])
+        self.assertFalse(tile.is_water[contact[1], contact[0]])
+        self.assertTrue(tile.is_water[lake[1], lake[0]])
+        self.assertEqual(abs(contact[0]-lake[0])+abs(contact[1]-lake[1]), 1)
+        self.assertTrue((tile.water_kind_code == 2).any())
+
     def test_tile_draining_into_a_lake_carries_its_shore(self):
         lake_level = float(self.tiles.contract.water_level_m[5, 5])
         tile = generate_tile(self.tiles, 4, 5)
@@ -267,13 +289,27 @@ class LakeTileTests(TileCase):
         self.assertEqual((tile.body_name, tile.shore_sides), ("ocean", ("e", "n")))
         self.assertTrue((tile.water_kind_code == 2).any())
         self.assertTrue((tile.water_kind_code == 1).any())
-        column, row = inlet.receiver_cell
+        column, row = tile.inlet_cells[0]
         self.assertTrue(tile.is_trunk[row, column])
         self.assertLessEqual(float(tile.water_level_m[row, column]), lake_level)
         path = follow(tile, column, row)
         self.assertTrue(tile.is_water[path[-1][1], path[-1][0]])
         self.assertTrue(np.all(tile.water_level_m[tile.water_kind_code == 1] == 0.0))
         self.assertTrue(np.all(tile.water_level_m[tile.water_kind_code == 2] == lake_level))
+
+    def test_lake_outlet_contact_is_exposed_in_both_maps(self):
+        from backend.tile_views import TileSource
+        source = TileSource(fixture())
+        tile = source.record(0, 5)["tile"]
+        contact = tile.inlet_cells[0]
+        water = tile.inlet_water_cells[0]
+        cell = source._local_cell(source.record(0, 5), *contact)
+        self.assertEqual(cell["inlet_water_1km"], [water[0], 125 + water[1]])
+        mosaic = source.mosaic_view(2, 3, "water")
+        index = (100 + contact[1]) * 125 + contact[0]
+        water_index = (100 + water[1]) * 125 + water[0]
+        self.assertEqual(mosaic["inlet_water"][index], water_index)
+        self.assertEqual(mosaic["water"][water_index], 2)
 
 
 class TargetTests(unittest.TestCase):

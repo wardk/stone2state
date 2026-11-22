@@ -322,7 +322,23 @@ function drawStreamFlow(ctx,data,cw,ch){
     const startX=(x+.5)*cw,startY=(y+.5)*ch;
     points.push({x:startX,y:startY,grade});
     const step=streamStep(cell,worldWidth);
-    if(step)links.push({x:startX,y:startY,dx:step.dx*cw,dy:step.dy*ch,grade});
+    if(cell.inlet_water_1km){
+      const source=cell.inlet_water_1km;
+      const dx=wrap(source[0]-cell.x+worldWidth/2,worldWidth)-worldWidth/2;
+      const dy=source[1]-cell.y;
+      if(Math.abs(dx)+Math.abs(dy)===1){
+        links.push({x:startX+dx*cw*.5,y:startY+dy*ch*.5,
+          dx:-dx*cw*.5,dy:-dy*ch*.5,grade});
+      }
+    }
+    if(step){
+      const targetX=x+step.dx,targetY=y+step.dy;
+      const target=targetX>=0&&targetX<data.child_width&&targetY>=0&&targetY<data.child_height
+        ?data.children[targetY][targetX]:null;
+      const shore=target&&(target.water_kind==="ocean"||target.water_kind==="lake");
+      links.push({x:startX,y:startY,dx:step.dx*cw*(shore ? 0.5 : 1),
+        dy:step.dy*ch*(shore ? 0.5 : 1),grade});
+    }
   }
   ctx.lineCap="round";ctx.lineJoin="round";
   for(const link of links){
