@@ -963,6 +963,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_STAPLE,FLOUR,STRAW
+  harvest_operations:
+  - id: einkorn_grain
+    name: Harvest einkorn grain
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_019 · Harvest_Effort.
   products:
   - id: einkorn_grain
     name: Einkorn grain
@@ -975,6 +982,12 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: einkorn_grain
+    feed_recovery:
+      name: Einkorn bran and screenings
+      dry_kg_per_kg_harvest: 0.04
+      labor_hours_per_dry_kg: 0.02
+      basis: Provisional share of harvest recovered as sound milling residues and broken grain.
 - id: FL_020
   runtime: true
   name:
@@ -1076,6 +1089,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_HARDY,BREWING_BEER,FODDER_GRAIN
+  harvest_operations:
+  - id: barley_grain
+    name: Harvest barley grain
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_021 · Harvest_Effort.
   products:
   - id: barley_grain
     name: Barley grain
@@ -1088,6 +1108,12 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: barley_grain
+    feed_recovery:
+      name: Barley milling residues
+      dry_kg_per_kg_harvest: 0.03
+      labor_hours_per_dry_kg: 0.02
+      basis: Provisional share of harvest recovered as sound milling residues and broken grain, excluding husks.
 - id: FL_022
   runtime: true
   name:
@@ -1139,6 +1165,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_RYE,BREAD_DARK,STRAW_THATCH
+  harvest_operations:
+  - id: rye_grain
+    name: Harvest rye grain
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_022 · Harvest_Effort.
   products:
   - id: rye_grain
     name: Rye grain
@@ -1151,6 +1184,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: rye_grain
 - id: FL_023
   runtime: true
   name:
@@ -1202,6 +1236,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_OAT,HORSE_FEED,PORRIDGE
+  harvest_operations:
+  - id: oat_grain
+    name: Harvest oat grain
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_023 · Harvest_Effort.
   products:
   - id: oat_grain
     name: Oat grain
@@ -1214,6 +1255,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: oat_grain
 - id: FL_024
   runtime: true
   name:
@@ -1265,6 +1307,14 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: PROTEIN_PULSE,SOIL_NITROGEN
+  harvest_operations:
+  - id: lentil_seed
+    name: Harvest lentils
+    production_mode_ids:
+    - baseline
+    - pulse_rotation
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_024 · Harvest_Effort.
   products:
   - id: lentil_seed
     name: Lentils
@@ -1277,6 +1327,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: lentil_seed
 - id: FL_025
   runtime: true
   name:
@@ -1328,6 +1379,14 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: PROTEIN_DRY,SOIL_FERTILIZER,VEGETABLE
+  harvest_operations:
+  - id: pea_seed
+    name: Harvest peas
+    production_mode_ids:
+    - baseline
+    - pulse_rotation
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_025 · Harvest_Effort.
   products:
   - id: pea_seed
     name: Peas
@@ -1340,6 +1399,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: pea_seed
 - id: FL_026
   runtime: true
   name:
@@ -1390,6 +1450,48 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: FIBER_LINEN,OIL_LINSEED,SAILCLOTH
+  harvest_operations:
+  - id: linseed_oil_pressing
+    name: Harvest and press cultivated linseed
+    production_mode_ids:
+    - oilseed_fields
+    effort_tier: 3
+    basis: Provisional extra harvest and pressing effort for seed flax. The managed crop uses the wild flax habitat as a proxy.
+  products:
+  - id: linseed_oil
+    name: Cultivated linseed oil
+    part: Seed
+    form: Pressed edible oil
+    food_id: food.grain
+    production_system_ids:
+    - grain
+    harvest_operation_id: linseed_oil_pressing
+    measurements:
+    - metric: reference_harvest_yield
+      value: 700
+      unit: kg/ha/year
+      basis: Provisional dry seed yield for a low-input screen, informed by field results.
+        https://doi.org/10.3390/agronomy10111770
+    nutrition:
+      energy_kcal_per_edible_kg: 8840
+      protein_kg_per_edible_kg: 0
+      fat_kg_per_edible_kg: 1
+      fibre_kg_per_edible_kg: 0
+      basis: Edible pressed oil is counted as fat.
+    post_harvest:
+      harvest_to_food_fraction: 0.24
+      storage_survival: 0.80
+      basis: Provisional net oil recovered from seed and fraction retained in storage.
+        https://pmc.ncbi.nlm.nih.gov/articles/PMC10573014/
+    feed_recovery:
+      name: Linseed press cake
+      dry_kg_per_kg_harvest: 0.35
+      labor_hours_per_dry_kg: 0.04
+      basis: Provisional share of dry seed recovered as suitably processed feed-grade cake.
+        The feed allowance covers usable material and excludes unsuitable meal, moisture, and spoilage.
+        https://feedipedia.review.fao.org/node/735
+    uses:
+    - kind: human_food
 - id: FL_027
   runtime: true
   name:
@@ -1591,6 +1693,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: FRUIT_STORAGE,CIDER_FERMENT,WOOD_HARD
+  harvest_operations:
+  - id: apple_fruit
+    name: Harvest apples
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_030 · Harvest_Effort.
   products:
   - id: apple_fruit
     name: Apples
@@ -1603,6 +1712,7 @@ species:
     - orchard_ground
     uses:
     - kind: human_food
+    harvest_operation_id: apple_fruit
 - id: FL_031
   runtime: true
   name:
@@ -2154,6 +2264,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: FORAGE_RICH,HONEY_CLOVER,SOIL_NITROGEN
+  harvest_operations:
+  - id: clover_forage
+    name: Harvest white clover forage
+    production_mode_ids:
+    - baseline
+    effort_tier: 1
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_041 · Harvest_Effort.
   products:
   - id: clover_forage
     name: White clover forage
@@ -2167,6 +2284,7 @@ species:
     uses:
     - kind: animal_feed
       consumer: Grazing livestock
+    harvest_operation_id: clover_forage
 - id: FL_042
   runtime: true
   name:
@@ -3169,6 +3287,7 @@ species:
   runtime: true
   name:
     nl: Wilde eend (Anas platyrhynchos)
+    en: Mallard
   role:
     nl: Kosmopolitische water- en deltavogel
   lore:
@@ -3215,6 +3334,27 @@ species:
     Req_Guild: GROUND|AQUATIC
     Req_Min_Score: 0.15
     Resource_Tags: POULTRY_MEAT,EGGS,DOWN_BEDDING
+  harvest_operations:
+  - id: slaughter_mallard_ducks
+    name: Mallard-derived duck slaughter
+    basis: Mallard catalogue habitat and poultry tags. Wetland access, grain and labor rates are provisional.
+    livestock:
+      system: wetland_ducks
+      feed_to_gross_meat_fraction: 0.07
+      labor_hours_per_kg_feed: 0.06
+      max_grain_fraction: 0.05
+      max_feed_kg_per_wet_ha: 60
+      max_salinity: 0.25
+      max_recovered_feed_fraction: 0.15
+  products:
+  - id: mallard_duck_meat
+    name: Duck meat
+    part: Carcass
+    form: Fresh meat equivalent
+    food_id: food.terrestrial_meat
+    harvest_operation_id: slaughter_mallard_ducks
+    uses:
+    - kind: human_food
 - id: FA_007
   runtime: true
   name:
@@ -3619,6 +3759,7 @@ species:
   runtime: true
   name:
     nl: Wild zwijn (Sus scrofa)
+    en: Wild boar
   role:
     nl: Omnivore bos- en moeraswroeter
   lore:
@@ -3665,10 +3806,40 @@ species:
     Req_Guild: CANOPY|GROUND
     Req_Min_Score: 0.2
     Resource_Tags: PORK_MEAT,LARD_FAT,BRISTLE_BRUSH
+  harvest_operations:
+  - id: slaughter_woodland_pigs
+    name: Woodland pig slaughter
+    basis: B001-03 §4.5 and B002-01 woodland pig lore. Mast, grain and labor rates are provisional.
+    livestock:
+      system: woodland_pigs
+      feed_to_gross_meat_fraction: 0.07
+      labor_hours_per_kg_feed: 0.06
+      mast_access_fraction: 0.5
+      grain_ration_fraction: 0.25
+      max_grain_fraction: 0.05
+      max_recovered_feed_fraction: 0.50
+  products:
+  - id: pork
+    name: Pork
+    part: Carcass
+    form: Fresh meat equivalent
+    food_id: food.terrestrial_meat
+    harvest_operation_id: slaughter_woodland_pigs
+    uses:
+    - kind: human_food
+  - id: pig_lard
+    name: Pork fat for lard
+    part: Fat
+    form: Rendered fat
+    harvest_operation_id: slaughter_woodland_pigs
+    uses:
+    - kind: human_food
+      preparation: Rendered from the same pig carcass. Quantity unestimated.
 - id: FA_016
   runtime: true
   name:
     nl: Aziatische moeflon (Ovis gmelini)
+    en: Asiatic mouflon
   role:
     nl: Droge berg- en hooglandgrazer
   lore:
@@ -3714,7 +3885,61 @@ species:
     Req_Geo_Tag: ANY
     Req_Guild: GROUND
     Req_Min_Score: 0.18
-    Resource_Tags: WOOL_TEXTILE,MUTTON_MEAT,PARCHMENT_SKIN
+    Resource_Tags: WOOL_TEXTILE,MUTTON_MEAT,PARCHMENT_SKIN,MILK_DAIRY
+  harvest_operations:
+  - id: slaughter_grazing_sheep
+    name: Grazing sheep slaughter
+    basis: B001-03 §4.4–4.5 and the mouflon catalogue record. Conversion and labor use provisional rates.
+    livestock:
+      system: grazing_sheep
+      minimum_slope_deg: 0
+      feed_to_gross_meat_fraction: 0.07
+      labor_hours_per_kg_feed: 0.06
+  - id: milk_upland_sheep
+    name: Milk upland sheep and make cheese
+    production_mode_ids:
+    - upland_dairying
+    effort_tier: 2
+    basis: B001-03 §4.4–4.5 describes upland sheep cheese. Milk and dry matter are conservative screening
+      assumptions informed by transhumant Greek flocks and extensive Indian flocks. Annual feed includes
+      winter maintenance and a flock allowance. Milk available after suckling and labor are provisional.
+      https://www.mdpi.com/2071-1050/11/20/5642 https://pmc.ncbi.nlm.nih.gov/articles/PMC10826930/
+    livestock:
+      system: upland_dairying
+      minimum_slope_deg: 0
+      annual_forage_dry_kg_per_ewe: 450
+      milk_kg_per_ewe_year: 65
+      labor_hours_per_ewe_year: 45
+  products:
+  - id: mutton
+    name: Mutton
+    part: Carcass
+    form: Fresh meat equivalent
+    food_id: food.terrestrial_meat
+    harvest_operation_id: slaughter_grazing_sheep
+    uses:
+    - kind: human_food
+  - id: upland_sheep_cheese
+    name: Upland sheep cheese
+    part: Milk
+    form: Stored cheese
+    food_id: food.dairy
+    harvest_operation_id: milk_upland_sheep
+    nutrition:
+      energy_kcal_per_edible_kg: 3880
+      protein_kg_per_edible_kg: 0.25
+      fat_kg_per_edible_kg: 0.32
+      fibre_kg_per_edible_kg: 0
+      basis: Provisional stored sheep-cheese profile. Fat follows measurements in artisanal sheep dairies.
+        Energy is calculated from fat and protein. https://doi.org/10.3168/jds.2018-15177
+    post_harvest:
+      harvest_to_food_fraction: 0.18
+      storage_survival: 0.90
+      basis: Cheese recovery is a provisional kg-per-kg milk conversion informed by artisanal sheep-cheese
+        yields. Storage survival is a model assumption. https://doi.org/10.3168/jds.2018-15177
+    uses:
+    - kind: human_food
+      preparation: Milk remaining after suckling is processed into stored cheese.
 - id: FA_017
   runtime: true
   name:
@@ -5566,6 +5791,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_RICE,STRAW_MAT,WINE_RICE
+  harvest_operations:
+  - id: rice_grain
+    name: Harvest asian rice grain
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_067 · Harvest_Effort.
   products:
   - id: rice_grain
     name: Asian rice grain
@@ -5578,6 +5810,7 @@ species:
     - wet_ground
     uses:
     - kind: human_food
+    harvest_operation_id: rice_grain
 - id: FL_068
   runtime: true
   name:
@@ -5629,6 +5862,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_FLOODPLAIN,DROUGHT_RICE
+  harvest_operations:
+  - id: rice_grain
+    name: Harvest african rice grain
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_068 · Harvest_Effort.
   products:
   - id: rice_grain
     name: African rice grain
@@ -5641,6 +5881,7 @@ species:
     - wet_ground
     uses:
     - kind: human_food
+    harvest_operation_id: rice_grain
 - id: FL_069
   runtime: true
   name:
@@ -5742,6 +5983,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_ARID,PORRIDGE_MILLET,STALK_THATCH
+  harvest_operations:
+  - id: millet_grain
+    name: Harvest pearl millet grain
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_070 · Harvest_Effort.
   products:
   - id: millet_grain
     name: Pearl millet grain
@@ -5754,6 +6002,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: millet_grain
 - id: FL_071
   runtime: true
   name:
@@ -5857,6 +6106,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: FRUIT_DATE,SUGAR_SAP,FIBER_PALM,TIMBER_RAFTER
+  harvest_operations:
+  - id: date_fruit
+    name: Harvest dates
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_072 · Harvest_Effort.
   products:
   - id: date_fruit
     name: Dates
@@ -5869,6 +6125,7 @@ species:
     - orchard_ground
     uses:
     - kind: human_food
+    harvest_operation_id: date_fruit
 - id: FL_073
   runtime: true
   name:
@@ -6020,6 +6277,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: FRUIT_MANGO,TIMBER_CANOE,DYE_YELLOW
+  harvest_operations:
+  - id: mango_fruit
+    name: Harvest mangoes
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_075 · Harvest_Effort.
   products:
   - id: mango_fruit
     name: Mangoes
@@ -6032,6 +6296,7 @@ species:
     - orchard_ground
     uses:
     - kind: human_food
+    harvest_operation_id: mango_fruit
 - id: FL_076
   runtime: true
   name:
@@ -6083,6 +6348,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: TUBER_STAPLE,STORAGE_CROP
+  harvest_operations:
+  - id: yam_tuber
+    name: Harvest white yam tubers
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_076 · Harvest_Effort.
   products:
   - id: yam_tuber
     name: White yam tubers
@@ -6095,10 +6367,12 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: yam_tuber
 - id: FL_077
   runtime: true
   name:
     nl: Oliepalm (Elaeis guineensis)
+    en: Oil palm
   role:
     nl: Tropische rivier- en moerasoliepalm
   lore:
@@ -6145,6 +6419,36 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: OIL_COOKING,OIL_SOAP,PALM_WINE,THATCH_FROND
+  harvest_operations:
+  - id: palm_fruit_bunches
+    name: Harvest oil palm fruit bunches
+    production_mode_ids:
+    - baseline
+  products:
+  - id: palm_oil
+    name: Palm oil
+    part: Fresh fruit bunches
+    form: Edible oil from fruit pulp
+    food_id: food.fruit
+    production_system_ids:
+    - fruit
+    land_capability_ids:
+    - orchard_ground
+    harvest_operation_id: palm_fruit_bunches
+    uses:
+    - kind: human_food
+      preparation: Pressed oil from the fruit pulp.
+    post_harvest:
+      harvest_to_food_fraction: 0.10
+      storage_survival: 0.80
+      basis: Provisional small-scale recovery from fresh fruit bunches, based on oil content and traditional recovery
+        in the World Bank Oil Palm data sheet. Storage survival is a model assumption. https://documents1.worldbank.org/curated/en/479851468182957759/pdf/FAU3.pdf
+    nutrition:
+      energy_kcal_per_edible_kg: 8840
+      protein_kg_per_edible_kg: 0
+      fat_kg_per_edible_kg: 1
+      fibre_kg_per_edible_kg: 0
+      basis: Edible palm oil. USDA ERS Table 2 and USDA FoodData Central 171015.
 - id: FL_078
   runtime: true
   name:
@@ -6246,6 +6550,15 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: PROTEIN_PULSE,SOIL_NITROGEN,FODDER_HAY
+  harvest_operations:
+  - id: cowpea_seed
+    name: Harvest cowpeas
+    production_mode_ids:
+    - baseline
+    - flood_recession
+    - pulse_rotation
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_079 · Harvest_Effort.
   products:
   - id: cowpea_seed
     name: Cowpeas
@@ -6258,14 +6571,12 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
-    production_mode_ids:
-    - baseline
-    - flood_recession
     measurements:
     - metric: minimum_maturity_days
       value: 75
       unit: days
       basis: Provisional short-season dry-seed cowpea assumption for flood-recession screening.
+    harvest_operation_id: cowpea_seed
 - id: FL_080
   runtime: true
   name:
@@ -10209,6 +10520,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: TUBER_POTATO,FREEZE_DRIED_CHUNO
+  harvest_operations:
+  - id: potato_tuber
+    name: Harvest andean potato tubers
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_116 · Harvest_Effort.
   products:
   - id: potato_tuber
     name: Andean potato tubers
@@ -10221,6 +10539,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: potato_tuber
 - id: FL_117
   runtime: true
   name:
@@ -10272,6 +10591,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: TUBER_CASSAVA,FLOUR_TAPIOCA,STORAGE_IN_GROUND
+  harvest_operations:
+  - id: cassava_root
+    name: Harvest cassava roots
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_117 · Harvest_Effort.
   products:
   - id: cassava_root
     name: Cassava roots
@@ -10285,6 +10611,7 @@ species:
     uses:
     - kind: human_food
       preparation: Requires processing before consumption.
+    harvest_operation_id: cassava_root
 - id: FL_118
   runtime: true
   name:
@@ -10436,6 +10763,14 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: PSEUDO_GRAIN_PROTEIN,SAPONIN_SOAP
+  harvest_operations:
+  - id: quinoa_seed
+    name: Harvest quinoa seed
+    production_mode_ids:
+    - baseline
+    - andean_bench
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_120 · Harvest_Effort.
   products:
   - id: quinoa_seed
     name: Quinoa seed
@@ -10448,9 +10783,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
-    production_mode_ids:
-    - baseline
-    - andean_bench
+    harvest_operation_id: quinoa_seed
 - id: FL_121
   runtime: true
   name:
@@ -10555,6 +10888,7 @@ species:
   runtime: true
   name:
     nl: Wilde gewone boon (Phaseolus vulgaris)
+    en: Wild common bean
   role:
     nl: Stikstofbindende klim- en struikpeulvrucht
   lore:
@@ -10601,6 +10935,28 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: PROTEIN_BEAN,SOIL_NITROGEN,MILPA_SYMBIONT
+  harvest_operations:
+  - id: common_bean_seed
+    name: Harvest common beans
+    production_mode_ids:
+    - baseline
+    - pulse_rotation
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_123 · Harvest_Effort.
+  products:
+  - id: common_bean_seed
+    name: Common beans
+    part: Seed
+    form: Dry seed
+    food_id: food.pulse
+    production_system_ids:
+    - pulses
+    land_capability_ids:
+    - cultivable_fields
+    uses:
+    - kind: human_food
+      preparation: Cooked dry beans.
+    harvest_operation_id: common_bean_seed
 - id: FL_124
   runtime: true
   name:
@@ -10751,6 +11107,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: TUBER_SWEET_POTATO,SUGAR_STARCH,FODDER_VINE
+  harvest_operations:
+  - id: sweet_potato_root
+    name: Harvest sweet potato roots
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_126 · Harvest_Effort.
   products:
   - id: sweet_potato_root
     name: Sweet potato roots
@@ -10763,6 +11126,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: sweet_potato_root
 - id: FL_127
   runtime: true
   name:
@@ -12365,6 +12729,7 @@ species:
   runtime: true
   name:
     nl: Muskuseend (Cairina moschata)
+    en: Muscovy duck
   role:
     nl: Tropische bosmoeras- en riviervogel
   lore:
@@ -12411,6 +12776,27 @@ species:
     Req_Guild: GROUND|AQUATIC
     Req_Min_Score: 0.2
     Resource_Tags: POULTRY_DUCK,MEAT_LEAN,INSECT_CONTROL
+  harvest_operations:
+  - id: slaughter_muscovy_ducks
+    name: Muscovy duck slaughter
+    basis: Muscovy catalogue habitat and poultry tags. Wetland access, grain and labor rates are provisional.
+    livestock:
+      system: wetland_ducks
+      feed_to_gross_meat_fraction: 0.07
+      labor_hours_per_kg_feed: 0.06
+      max_grain_fraction: 0.05
+      max_feed_kg_per_wet_ha: 60
+      max_salinity: 0.25
+      max_recovered_feed_fraction: 0.15
+  products:
+  - id: muscovy_duck_meat
+    name: Muscovy duck meat
+    part: Carcass
+    form: Fresh meat equivalent
+    food_id: food.terrestrial_meat
+    harvest_operation_id: slaughter_muscovy_ducks
+    uses:
+    - kind: human_food
 - id: FA_056
   runtime: true
   name:
@@ -15011,6 +15397,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: TUBER_STAPLE_SWEET,BUSHFOOD_ROOT
+  harvest_operations:
+  - id: murnong_root
+    name: Harvest murnong roots
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_169 · Harvest_Effort.
   products:
   - id: murnong_root
     name: Murnong roots
@@ -15023,6 +15416,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: murnong_root
 - id: FL_170
   runtime: true
   name:
@@ -19323,6 +19717,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: TUBER_POI_STAPLE,TERRACE_WETLAND,LEAF_VEGETABLE
+  harvest_operations:
+  - id: taro_corm
+    name: Harvest taro corms
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_213 · Harvest_Effort.
   products:
   - id: taro_corm
     name: Taro corms
@@ -19336,6 +19737,7 @@ species:
     uses:
     - kind: human_food
       preparation: Cooked before consumption.
+    harvest_operation_id: taro_corm
 - id: FL_214
   runtime: true
   name:
@@ -19987,6 +20389,13 @@ species:
     Req_Guild: NONE
     Req_Min_Score: 0.0
     Resource_Tags: GRAIN_HIGHLAND_BUCKWHEAT,MEDICINE_RUTIN,HONEY_DARK
+  harvest_operations:
+  - id: buckwheat_seed
+    name: Harvest buckwheat seed
+    production_mode_ids:
+    - baseline
+    effort_tier: 2
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_226 · Harvest_Effort.
   products:
   - id: buckwheat_seed
     name: Buckwheat seed
@@ -19999,6 +20408,7 @@ species:
     - cultivable_fields
     uses:
     - kind: human_food
+    harvest_operation_id: buckwheat_seed
 - id: FL_227
   runtime: true
   name:
@@ -23569,6 +23979,13 @@ species:
   dispersal_class: REGIONAL
   review_note: Provisional wet-ground production profile. The habitat proxy uses wet clay meadow or estuarine
     floodplain. Dispersal is provisional.
+  harvest_operations:
+  - id: camas_bulb
+    name: Harvest camas bulbs
+    production_mode_ids:
+    - baseline
+    effort_tier: 3
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_246 · Harvest_Effort.
   products:
   - id: camas_bulb
     name: Camas bulbs
@@ -23582,6 +23999,7 @@ species:
     uses:
     - kind: human_food
       preparation: Cooked before consumption.
+    harvest_operation_id: camas_bulb
 - id: FL_249
   runtime: true
   production_only: true
@@ -23631,6 +24049,11 @@ species:
   source_record: FAO GLIS Ifugao traditional rice accession https://glis.fao.org/glis/doi/10.18730/SAEY8
   review_note: Provisional managed-crop profile. Numerical habitat bounds are scenario assumptions; the reference
     identifies the practice.
+  harvest_operations:
+  - id: rice_grain
+    name: Harvest rice grain
+    production_mode_ids:
+    - irrigated_rice_terrace
   products:
   - id: rice_grain
     name: Rice grain
@@ -23639,10 +24062,9 @@ species:
     food_id: food.grain
     production_system_ids:
     - grain
-    production_mode_ids:
-    - irrigated_rice_terrace
     uses:
     - kind: human_food
+    harvest_operation_id: rice_grain
 - id: FL_250
   runtime: true
   production_only: true
@@ -23692,6 +24114,11 @@ species:
   source_record: FAO GIAHS Andean Agriculture, Cusco–Puno corridor
   review_note: Provisional managed-crop profile. Numerical habitat bounds are scenario assumptions; the reference
     identifies the practice.
+  harvest_operations:
+  - id: maize_grain
+    name: Harvest maize grain
+    production_mode_ids:
+    - andean_bench
   products:
   - id: maize_grain
     name: Maize grain
@@ -23700,10 +24127,9 @@ species:
     food_id: food.grain
     production_system_ids:
     - grain
-    production_mode_ids:
-    - andean_bench
     uses:
     - kind: human_food
+    harvest_operation_id: maize_grain
 - id: FL_251
   runtime: true
   production_only: true
@@ -23753,6 +24179,11 @@ species:
   source_record: FAO GIAHS Andean Agriculture, Cusco–Puno corridor
   review_note: Provisional managed-crop profile. Numerical habitat bounds are scenario assumptions; the reference
     identifies the practice.
+  harvest_operations:
+  - id: potato_tuber
+    name: Harvest potato tubers
+    production_mode_ids:
+    - andean_bench
   products:
   - id: potato_tuber
     name: Potato tubers
@@ -23761,10 +24192,9 @@ species:
     food_id: food.root
     production_system_ids:
     - roots
-    production_mode_ids:
-    - andean_bench
     uses:
     - kind: human_food
+    harvest_operation_id: potato_tuber
 - id: FL_252
   runtime: true
   production_only: true
@@ -23814,6 +24244,11 @@ species:
   source_record: Middle Senegal River Valley flood-recession field study, FAO AGRIS 6748bcb17625988a37200aba
   review_note: Provisional managed-crop profile. Numerical habitat bounds are scenario assumptions; the reference
     identifies the practice.
+  harvest_operations:
+  - id: sorghum_grain
+    name: Harvest sorghum grain
+    production_mode_ids:
+    - flood_recession
   products:
   - id: sorghum_grain
     name: Sorghum grain
@@ -23822,8 +24257,6 @@ species:
     food_id: food.grain
     production_system_ids:
     - grain
-    production_mode_ids:
-    - flood_recession
     uses:
     - kind: human_food
     measurements:
@@ -23831,6 +24264,7 @@ species:
       value: 90
       unit: days
       basis: Provisional short-season grain sorghum assumption for flood-recession screening.
+    harvest_operation_id: sorghum_grain
 - id: FL_243
   name:
     nl: Grote Lisdodde (Typha latifolia)
@@ -23892,6 +24326,13 @@ species:
   dispersal_class: LOCAL
   review_note: The sluice scenario screens floodplain wet ground. The draft dry-starch yield remains source lore;
     the ledger uses provisional root-system yield, losses and fresh-weight energy density.
+  harvest_operations:
+  - id: cattail_rhizomes
+    name: Lift cattail rhizomes
+    production_mode_ids:
+    - sluice_managed_fields
+    effort_tier: 3
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_243 · Harvest_Effort.
   products:
   - id: cattail_rhizomes
     name: Cattail rhizomes for starch
@@ -23900,11 +24341,19 @@ species:
     food_id: food.root
     production_system_ids:
     - roots
-    production_mode_ids:
-    - sluice_managed_fields
     uses:
     - kind: human_food
       preparation: Milled and separated for starch; ledger uses fresh rhizome equivalents.
+    harvest_operation_id: cattail_rhizomes
+  - id: cattail_rhizome_fibre
+    name: Cattail rhizome fibre
+    part: Rhizome
+    form: Separated fibre
+    harvest_operation_id: cattail_rhizomes
+    uses:
+    - kind: material
+      preparation: Recovered during wet starch separation.
+    source_record: B002-12 · Hydraulic Delta · §4.1
 - id: FL_244
   name:
     nl: Moerasvlier (Iva annua var. macrocarpa)
@@ -23964,8 +24413,15 @@ species:
   runtime: true
   production_only: true
   dispersal_class: LOCAL
-  review_note: The flood-recession screen uses seasonal alluvial ground as a coarse proxy. The ledger uses provisional
-    grain values for whole seed; extracted oil would be a separate processing choice.
+  review_note: The flood-recession screen uses seasonal alluvial ground as a coarse proxy. The ledger models whole
+    seed with its own nutrient profile.
+  harvest_operations:
+  - id: marsh_elder_seed
+    name: Harvest marsh elder seed
+    production_mode_ids:
+    - flood_recession
+    effort_tier: 1
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_244 · Harvest_Effort.
   products:
   - id: marsh_elder_seed
     name: Marsh elder seed
@@ -23974,10 +24430,16 @@ species:
     food_id: food.grain
     production_system_ids:
     - grain
-    production_mode_ids:
-    - flood_recession
     uses:
     - kind: human_food
+    nutrition:
+      energy_kcal_per_edible_kg: 3250
+      protein_kg_per_edible_kg: 0.1975
+      fat_kg_per_edible_kg: 0.25
+      fibre_kg_per_edible_kg: 0.08
+      basis: Provisional analogue for the lore cultivar based on farm-grown Iva annua (NC State thesis, Table 3.3).
+        Energy is estimated from measured fat, protein and digestible carbohydrate. Fibre retains the grain proxy.
+        https://repository.lib.ncsu.edu/server/api/core/bitstreams/6e50f5dd-e3a0-4f29-9620-4338166c26c1/content
     intercrop_group: floodplain_seed_mix
     measurements:
     - metric: minimum_maturity_days
@@ -23988,6 +24450,7 @@ species:
       value: 10
       unit: degC
       basis: Provisional minimum seasonal mean for the cool floodplain seed mix.
+    harvest_operation_id: marsh_elder_seed
 - id: FL_245
   name:
     nl: Ganzenvoet (Chenopodium berlandieri ssp. jonesianum)
@@ -24049,6 +24512,13 @@ species:
   dispersal_class: LOCAL
   review_note: The flood-recession screen uses seasonal alluvial ground as a coarse proxy. The ledger uses provisional
     grain values for whole seed; extracted oil would be a separate processing choice.
+  harvest_operations:
+  - id: goosefoot_seed
+    name: Harvest goosefoot seed
+    production_mode_ids:
+    - flood_recession
+    effort_tier: 1
+    basis: Provisional assignment from B004-01 · 01_Species_Matrix · FL_245 · Harvest_Effort.
   products:
   - id: goosefoot_seed
     name: Goosefoot seed
@@ -24057,8 +24527,6 @@ species:
     food_id: food.grain
     production_system_ids:
     - grain
-    production_mode_ids:
-    - flood_recession
     uses:
     - kind: human_food
     intercrop_group: floodplain_seed_mix
@@ -24071,4 +24539,5 @@ species:
       value: 10
       unit: degC
       basis: Provisional minimum seasonal mean for the cool floodplain seed mix.
+    harvest_operation_id: goosefoot_seed
 resources: []

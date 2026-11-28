@@ -133,7 +133,8 @@ function renderIssues() {
         const root = field.split(".")[0];
         const modal = {"lore": "lore", "review_note": "review_note", "source_values": "source_values"}[root];
         if (modal) return openField(lookup(current), modal);
-        openRecordPanel(root === "habitat" ? "habitat" : ["dependencies", "products"].includes(root) ? root : "form", false);
+        openRecordPanel(root === "habitat" ? "habitat" : root === "harvest_operations" ? "products"
+          : ["dependencies", "products"].includes(root) ? root : "form", false);
         const parts = field.split(".");
         while (parts.length) {
           const input = $("detail").querySelector("[data-field=" + CSS.escape(parts.join(".")) + "]");
@@ -226,7 +227,8 @@ function control(record, path, title, config = {}) {
   input.addEventListener("input", () => {
     const text = input.value.trim();
     try {
-      const next = config.multiple ? Array.from(input.selectedOptions, (option) => option.value) :
+      const next = config.multiple ? (config.omitEmpty && !input.selectedOptions.length ? undefined
+        : Array.from(input.selectedOptions, (option) => option.value)) :
         config.number ? parseMatrixValue(text, true) :
         config.codes ? (text ? text.split(",").map((part) => part.trim()).filter(Boolean) : undefined) :
         text || undefined;
@@ -461,9 +463,84 @@ function showDependencies(record) {
         ], "Authored requirements · availability and grouping await simulation support.")];
 }
 
+const livestockFields = {
+  woodland_pigs: {mast_access_fraction: "Accessible share of oak mast", grain_ration_fraction: "Supplement share of ration",
+    max_grain_fraction: "Maximum share of stored grain", max_recovered_feed_fraction: "Maximum recovered share of supplement"},
+  grazing_sheep: {minimum_slope_deg: "Minimum managed grazing slope in degrees"},
+  upland_dairying: {minimum_slope_deg: "Minimum managed grazing slope in degrees",
+    annual_forage_dry_kg_per_ewe: "Annual forage dry matter per ewe (kg)",
+    milk_kg_per_ewe_year: "Annual milk per ewe after suckling (kg)",
+    labor_hours_per_ewe_year: "Flock, milking and cheesemaking labor per ewe (h/year)"},
+  wetland_ducks: {max_grain_fraction: "Maximum share of stored grain", max_feed_kg_per_wet_ha: "Feed kg per available wet hectare per year",
+    max_salinity: "Maximum salinity index", max_recovered_feed_fraction: "Maximum recovered share of feed"},
+};
+
+function cropProductOverride(record, path, title, fields, nameLabel) {
+  if (!at(record, path)) return button(`Add ${title.toLowerCase()}`, () => mutate(() => set(record, path, {})));
+  const box = element("fieldset", undefined, "entry");
+  box.append(element("legend", title), grid(...(nameLabel ? [control(record, path.concat("name"), nameLabel)] : []), ...Object.entries(fields).map(([key, label]) =>
+    control(record, path.concat(key), label, {number: true})), control(record, path.concat("basis"), "Basis", {wide: true})),
+  button(`Remove ${title.toLowerCase()}`, () => mutate(() => set(record, path, undefined))));
+  return box;
+}
+
 function showProducts(record) {
   const productOptions = snapshot.options.products;
-  return [listed(record, ["products"], "Outputs and uses", "Product", () => ({uses: []}), (path) => [
+  const species = entries.get(current).group === "species";
+  const operations = Array.isArray(record.harvest_operations) ? record.harvest_operations.filter(Boolean) : [];
+  const harvestFields = species ? [listed(record, ["harvest_operations"], "Harvest operations", "Harvest operation", () => ({}), (path, operation) => {
+    const id = control(record, path.concat("id"), "Harvest operation ID");
+    const previous = operation.id;
+    id.querySelector("input").addEventListener("change", () => {
+      if (!operation.id || operation.id === previous) return;
+      mutate(() => {
+        for (const product of Array.isArray(record.products) ? record.products : []) {
+          if (previous && product?.harvest_operation_id === previous) product.harvest_operation_id = operation.id;
+        }
+      });
+    });
+    const kind = operation.livestock?.system;
+    const livestockPath = path.concat("livestock");
+    const livestockType = control(record, livestockPath.concat("system"), "Livestock system", {options: snapshot.options.livestock_systems ?? {}});
+    const rates = {feed_to_gross_meat_fraction: "Feed-to-gross-meat mass fraction", labor_hours_per_kg_feed: "Stock labor hours per kg feed"};
+    livestockType.querySelector("select").addEventListener("change", () => mutate(() => {
+      const currentType = operation.livestock?.system;
+      if (!currentType) set(record, livestockPath, undefined);
+      else {
+        for (const key of Object.keys(operation.livestock)) {
+          const meatRate = currentType !== "upland_dairying" && Object.hasOwn(rates, key);
+          if (key !== "system" && !meatRate && !Object.hasOwn(livestockFields[currentType] ?? {}, key)) delete operation.livestock[key];
+        }
+      }
+      if (currentType === "upland_dairying") operation.production_mode_ids = ["upland_dairying"];
+      else if (currentType || operation.production_mode_ids?.includes("upland_dairying")) delete operation.production_mode_ids;
+    }));
+    const systemRates = kind === "upland_dairying" ? livestockFields[kind] : {...rates, ...livestockFields[kind]};
+    const productionFields = kind ? Object.entries(systemRates).map(([key, title]) =>
+      control(record, livestockPath.concat(key), title, {number: true})) :
+      [control(record, path.concat("production_mode_ids"), "Crop production modes", {
+        options: snapshot.options.production_modes, multiple: true, omitEmpty: true, wide: true, note: "Blank means rain-fed baseline.",
+      })];
+    return [grid(id, control(record, path.concat("name"), "Operation name"),
+      control(record, path.concat("effort_tier"), "Harvest effort tier (1–4)", {number: true, note: "Blank uses the tier 2 default."}),
+      control(record, path.concat("basis"), "Effort or system basis", {wide: true}), livestockType, ...productionFields)];
+  }, "Link products harvested together to the same operation. Each operation can supply one modeled output plus documented coproducts.")] : [];
+  return [...harvestFields, listed(record, ["products"], "Outputs and uses", "Product", () => ({uses: []}), (path, product) => {
+    const linkedOperation = operations.find(operation => product.harvest_operation_id && operation.id === product.harvest_operation_id);
+    const harvestLink = species ? control(record, path.concat("harvest_operation_id"), "Harvest operation", {
+      options: Object.fromEntries(operations.filter(item => item.id).map(item => [item.id, item.name || item.id])),
+      note: "The operation defines crop modes or a livestock system.",
+    }) : null;
+    harvestLink?.querySelector("select").addEventListener("change", () => mutate(() => {
+      const next = operations.find(operation => operation.id === product.harvest_operation_id);
+      if (next) {
+        if (!next.livestock && !next.production_mode_ids && product.production_mode_ids?.length) next.production_mode_ids = product.production_mode_ids;
+        delete product.production_mode_ids;
+      } else if (linkedOperation?.production_mode_ids && product.production_system_ids?.length) {
+        product.production_mode_ids = [...linkedOperation.production_mode_ids];
+      }
+    }));
+    return [
     grid(...[["id", "Product ID"], ["name", "English name"], ["part", "Harvested part"], ["form", "Form"]]
       .map(([key, title]) => control(record, path.concat(key), title)),
       control(record, path.concat("food_id"), "Food category", {options: productOptions.food_id}),
@@ -473,12 +550,24 @@ function showProducts(record) {
       control(record, path.concat("land_capability_ids"), "Eligible production land", {
         options: snapshot.options.product_land_capabilities, multiple: true, wide: true,
       }),
-      control(record, path.concat("production_mode_ids"), "Production modes", {
-        options: snapshot.options.production_modes, multiple: true, wide: true,
-      }),
+      ...(harvestLink ? [harvestLink] : []),
+      ...(!linkedOperation ? [control(record, path.concat("production_mode_ids"), "Production modes", {
+        options: snapshot.options.production_modes, multiple: true, omitEmpty: true, wide: true,
+      })] : []),
       control(record, path.concat("intercrop_group"), "Intercrop group"),
       control(record, path.concat("resource_id"), "Resource definition", {options: productOptions.resource_id}),
       control(record, path.concat("source_record"), "Measurement source")),
+    cropProductOverride(record, path.concat("nutrition"), "Product nutrition", {
+      energy_kcal_per_edible_kg: "Energy (kcal per edible kg)", protein_kg_per_edible_kg: "Protein (kg per edible kg)",
+      fat_kg_per_edible_kg: "Fat (kg per edible kg)", fibre_kg_per_edible_kg: "Fibre (kg per edible kg)",
+    }),
+    cropProductOverride(record, path.concat("post_harvest"), "Product recovery", {
+      harvest_to_food_fraction: "Food recovered per kg of gross harvest", storage_survival: "Stored fraction of recovered food",
+    }),
+    cropProductOverride(record, path.concat("feed_recovery"), "Recoverable feed", {
+      dry_kg_per_kg_harvest: "Usable dry feed per kg of gross harvest",
+      labor_hours_per_dry_kg: "Additional labor per dry kg of feed",
+    }, "Feed coproduct name"),
     listed(record, path.concat("uses"), "Product uses", "Use", () => ({kind: "material"}), (use) => [
       grid(control(record, use.concat("kind"), "Use type", {options: snapshot.options.uses}),
         control(record, use.concat("consumer"), "Consumer · required for feed"),
@@ -489,7 +578,8 @@ function showProducts(record) {
       grid(...["metric", "value", "unit", "basis"].map((key) =>
         control(record, measurement.concat(key), key, {number: key === "value"}))),
     ]),
-  ], "Linked food products can supply the production ledger when the species is published.")];
+    ];
+  }, "Linked food products can supply the production ledger when the species is published.")];
 }
 
 function graph(record) {
@@ -751,6 +841,7 @@ for (const tab of document.querySelectorAll("[data-view]")) tab.addEventListener
   renderDetail();
   $("recordPanel").querySelector(".record-body").scrollTop = 0;
 });
+$("openCatalogueHelp").addEventListener("click", () => $("catalogueHelp").showModal());
 $("save").addEventListener("click", () => request("save"));
 $("validate").addEventListener("click", () => request("validate"));
 $("preview").addEventListener("click", () => request("preview"));

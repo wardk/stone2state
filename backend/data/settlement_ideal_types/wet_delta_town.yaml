@@ -1,0 +1,57 @@
+format_version: 1
+id: wet_delta_town
+name: Wet delta town
+description: >
+  Delta communities grow grains and oil-rich seed on freshly exposed ground
+  and use drained fields for roots. Estuary and floodplain fishing supply fish.
+  Wet meadows that drain long enough for grazing or hay support cattle dairying.
+reference_population: 10000
+diet_profile: reference_human
+basis: >
+  Illustrative annual-average food budget. The central portions form one diet.
+  The low and high portions are sensitivities for individual foods.
+food_sources:
+  - food: dry_grain
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 340, central: 430, high: 500}
+    nutrition_per_kg: {energy_kcal: 3450, protein_g: 110, fat_g: 45, fibre_g: 80}
+    basis: Annual supply from flood recession and adjacent dry ground.
+  - food: dry_pulses
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 35, central: 60, high: 95}
+    nutrition_per_kg: {energy_kcal: 3400, protein_g: 220, fat_g: 80, fibre_g: 150}
+  - food: wet_ground_roots
+    source: local
+    stored_edible_g_per_person_per_day: {low: 220, central: 350, high: 470}
+    nutrition_per_kg: {energy_kcal: 800, protein_g: 15, fat_g: 3, fibre_g: 25}
+    basis: Edible root equivalent from suitable drained or managed wet ground.
+  - food: marsh_elder_seed
+    source: catchment
+    species_id: FL_244
+    stored_edible_g_per_person_per_day: {low: 10, central: 35, high: 55}
+    nutrition_per_kg: {energy_kcal: 3250, protein_g: 197.5, fat_g: 250, fibre_g: 80}
+    basis: Whole edible seed from flood-recession cropping.
+  - food: mixed_fish
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 20, central: 55, high: 90}
+    nutrition_per_kg: {energy_kcal: 1500, protein_g: 200, fat_g: 70, fibre_g: 0}
+    basis: Edible fish equivalent from floodplain and estuary catches after losses.
+  - food: cattle_cheese
+    source: catchment
+    species_id: FA_010
+    stored_edible_g_per_person_per_day: {low: 0, central: 25, high: 50}
+    nutrition_per_kg: {energy_kcal: 3790, protein_g: 250, fat_g: 310, fibre_g: 0}
+    basis: Provisional stored cheese composition from the wet-meadow cattle trial.
+production_checks:
+  - Match crops to the flood calendar and to the area that can be drained or worked after recession.
+  - Allocate wet ground among roots, recession fields and hay or grazing with seasonal use made explicit.
+  - Check milk yield after suckling, winter forage and conversion into stored cheese.
+  - Estimate fish landings and recovery in the flood and dry seasons, then trace the food delivered to town.
+counterparts:
+  - {name: Toyengo Tos, cell: [283, 109], role: primary}
+  - {name: Szo Pin, cell: [562, 349], role: comparison}
+references:
+  - title: Project flood-recession and wet-ground production assumptions
+    path: docs/production_modes.md
+  - title: Historic land use of Dutch coastal peatlands
+    url: https://link.springer.com/article/10.1007/s10040-016-1380-4

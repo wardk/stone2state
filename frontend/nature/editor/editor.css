@@ -184,6 +184,27 @@ dialog {
 dialog::backdrop { background: #182d2490; }
 dialog form { display: grid; gap: .65rem; }
 dialog ul { max-height: 45vh; overflow: auto; margin: 0; }
+.catalogue-help { width: min(94vw, 51rem); padding: 0; color: var(--ink); }
+.help-header {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; padding: .85rem clamp(.8rem, 3vw, 1.4rem); border-bottom: 1px solid var(--line); background: var(--paper);
+}
+.help-body { display: grid; gap: 1.2rem; padding: 1rem clamp(.8rem, 3vw, 1.4rem) 1.35rem; }
+.help-flow { margin: 0; }
+.help-flow figcaption { margin-bottom: .6rem; font-weight: 650; color: var(--green); }
+.help-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.help-node { padding: .6rem .75rem; border: 1px solid #bed0c1; border-radius: 6px; background: #f4f8f1; }
+.help-node h3 { margin-bottom: .2rem; }
+.help-node p { color: var(--muted); }
+.help-centre { width: min(100%, 29rem); margin-inline: auto; text-align: center; }
+.help-result { background: var(--soft); border-color: #9ab6a3; }
+.help-down { display: block; color: var(--green); text-align: center; line-height: 1.2rem; }
+.help-fork { position: relative; height: 1rem; }
+.help-fork::before, .help-fork::after { content: ""; position: absolute; }
+.help-fork::before { inset: 0 25% 50%; border: solid #6a967e; border-width: 0 1px 1px; }
+.help-fork::after { left: 50%; top: 50%; height: 50%; border-left: 1px solid #6a967e; }
+.help-fork-split { transform: scaleY(-1); }
+.help-section { display: grid; gap: .4rem; border-top: 1px solid var(--line); padding-top: .85rem; }
 .field-dialog { width: min(94vw, 66rem); }
 .field-dialog pre { margin: .45rem 0 0; padding: .7rem; background: #f1f4ee; border-radius: 5px; max-height: 52dvh; overflow: auto; }
 .field-dialog textarea { max-height: 53dvh; }

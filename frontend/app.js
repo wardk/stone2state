@@ -2,13 +2,12 @@
 
 const canvas = document.getElementById("mapCanvas");
 const ctx = canvas.getContext("2d");
-const defaultSettlementMix = {"species.harefolk":64,"species.pigfolk":0,"species.goatfolk":16,"species.catfolk":20,"species.otterfolk":0};
-const settlementMixColors = ["#c49a59","#9c6f63","#78966f","#657f9b","#88749a","#5f9990","#a77d4e","#7f8d91"];
-const state = { world: null, view: "map", layer: "elevation", resourceId: "iron", seaLevel: 0, seam: 0, zoom: 1, panX: 0, panY: 0, dragging: false, dragX: 0, dragY: 0, startX: 0, startY: 0, measurementActive: false, measurementStart: null, measurementEnd: null, measurementPreview: null, selectedIndex: null, hoveredIndex: null, hoveredRiver: null, selectedRiverSegmentId: null, selectedRiverReachIndex: null, riverPreviousCellIndex: null, hoveredConnectionId: null, selectedConnectionId: null, connectionPreviousCellIndex: null, atlasSubsystem: "all", atlasNode: null, inspectorTab: "summary", capacitySpecies: "species.harefolk", capacityScenario: "scenario.mixed_fields", capacityTechnology: "technology.baseline", settlementScenario: "scenario.mixed_fields_browse_and_meat", settlementTechnology: "technology.baseline", settlementMix: {...defaultSettlementMix}, settlementMixLocks: new Set() };
+const state = { world: null, view: "map", layer: "elevation", resourceId: "iron", seaLevel: 0, seam: 0, zoom: 1, panX: 0, panY: 0, dragging: false, dragX: 0, dragY: 0, startX: 0, startY: 0, measurementActive: false, measurementStart: null, measurementEnd: null, measurementPreview: null, selectedIndex: null, hoveredIndex: null, hoveredRiver: null, selectedRiverSegmentId: null, selectedRiverReachIndex: null, riverPreviousCellIndex: null, hoveredConnectionId: null, selectedConnectionId: null, connectionPreviousCellIndex: null, atlasSubsystem: "all", atlasNode: null, inspectorTab: "summary" };
 state.selectedCentreId = null;
 state.selectedExchangeIndex = null;
 state.hoveredGeographicFeatureId = null;
 state.selectedGeographicFeatureId = null;
+state.climateQuarter = 0;
 const geographicLabelHits = [];
 const geographicMaskCache = new Map();
 const sailingSelection={active:false,origin:null,destination:null,routes:null,variant:"outward"};
@@ -48,6 +47,10 @@ const layerDefinitions = {
   plates:{label:"Tectonic plates",field:"plate_id",category:"terrain",categorical:true,legend:"Plate identity"},
   crust:{label:"Crust type",field:"crust",category:"terrain",categorical:true,legend:"Continental / oceanic crust"},
   temperature:{label:"Annual temperature",field:"annual_temperature_c",unit:"°C",category:"climate",legend:"Modelled annual mean · °C"},
+  ocean_currents:{label:"Ocean currents",field:"ocean_current_speed_ms",unit:"m/s",category:"climate",marineOnly:true,requires:["ocean_current_u_ms","ocean_current_v_ms"],legend:"Surface speed · arrows point downstream",method:"The model estimates rotating flows from ocean basin shape and latitude, and adds eastward drift in land-free bands."},
+  ocean_heat:{label:"Ocean heat transport",field:"ocean_current_temperature_effect_c",unit:"°C",category:"climate",diverging:true,legend:"Temperature change from ocean heat transport",method:"Currents and mixing redistribute heat across the sea surface. Nearby coastal air picks up a fraction of that warming or cooling."},
+  seasonal_winds:{label:"Seasonal winds",field:"seasonal_wind_x",category:"climate",quarterly:true,requires:["seasonal_wind_y"],legend:"Arrows show where seasonal winds blow",method:"The model shifts wind belts with the seasons and adds a monsoon response near continents. The arrows show direction, with no speed scale."},
+  coastal_upwelling:{label:"Coastal upwelling",field:"seasonal_upwelling_index",category:"climate",quarterly:true,marineOnly:true,legend:"Offshore wind-driven transport · relative index",method:"The model uses wind direction, latitude, and coastline orientation to estimate where surface water moves offshore and deeper water can rise."},
   continentality:{label:"Distance from ocean (continentality)",field:"continentality",unit:"index",category:"climate",legend:"Distance from ocean · 120 km bands · ocean cells dark blue"},
   precipitation:{label:"Annual precipitation",field:"annual_precipitation_mm",unit:"mm/yr",category:"climate",legend:"Modelled annual precipitation · mm/year"},
   hydrology:{label:"Rivers and flow",field:"discharge_m3_s",unit:"m³/s",category:"water",legend:"Channel color: mean flow · m³/s (log scale, 0–10,000); smaller-channel width: estimated metres, exaggerated for visibility · dots: river-mouth habitat"},
@@ -82,7 +85,7 @@ const layerDefinitions = {
   drainage:{label:"Soil drainage",field:"soil_drainage_code",category:"soil",categorical:true,legend:"Drainage class"},
   biome:{label:"Potential biome",field:"biome_code",category:"ecology",categorical:true,legend:"Potential natural vegetation"},
   productivity:{label:"Potential productivity",field:"potential_productivity_kg_m2_year",unit:"kg/m²/yr",category:"ecology",legend:"Potential productivity · kg/m²/year"},
-  population_support:{label:"Population support",field:"population_support_conservative_people",unit:"people",category:"people",legend:"Conservative supported population · people/cell"},
+  population_support:{label:"Local food support",field:"local_food_support_people",unit:"people",category:"people",legend:"Reference human food support · people/cell"},
   freshwater_access:{label:"Freshwater access",field:"population_support_freshwater_access",unit:"fraction",category:"people",legend:"Dependable freshwater access · normalized"},
   wagon_cost:{label:"Wagon travel difficulty",field:"movement_wagon_unimproved_hours_per_km",unit:"h/km",category:"people",legend:"Unimproved wagon travel · terrain time cost"},
   local_catchments:{label:"Local catchments",field:"local_catchment_centre_index",category:"people",categorical:true,legend:"Winning local candidate centre"},
@@ -131,6 +134,16 @@ function paletteColor(palette,t) {
 function elevationContributionColor(value,maxAbs) {
   const neutral=[80,78,68],strength=Math.min(1,Math.abs(value)/Math.max(maxAbs,1));
   return value<0?mixColor(neutral,[31,116,151],strength):mixColor(neutral,[220,166,77],strength);
+}
+const climateMapLand = [59,66,59], climateMapOcean = [21,45,57];
+const currentSpeedPalette = [climateMapOcean,[38,115,141],[156,224,235]];
+const upwellingPalette = [climateMapOcean,[38,127,108],[210,226,139]];
+function currentSpeedLimit() {
+  return state.world.config.climate.ocean_currents.max_current_speed_ms;
+}
+function oceanHeatColor(value, maxAbs) {
+  return mixColor([64,68,69], value < 0 ? [90,186,245] : [246,150,71],
+    Math.abs(value) / (maxAbs || 1));
 }
 function temperatureColor(value) {
   if(value < 0) return mixColor([37,67,112],[192,226,225],(value+35)/35);
@@ -193,7 +206,7 @@ function foodPotentialColor(index, category) {
   return mixColor([73,59,49],[216,188,99],yieldValue/reference);
 }
 function populationSupportColor(index) {
-  const c=state.world.cell_columns,v=c.population_support_conservative_people[index];
+  const c=state.world.cell_columns,v=(c.local_food_support_people??c.population_support_conservative_people)[index];
   if(modelOcean(index))return [18,57,78];
   return mixColor([65,58,48],[230,177,70],Math.min(1,Math.log1p(v)/Math.log(50001)));
 }
@@ -264,6 +277,12 @@ function makeRaster(layer) {
     let rgb;
     if (layer === "elevation") rgb = elevationColor(cells.elevation_m[index], state.seaLevel);
     else if (layer === "base_elevation") rgb = elevationColor(cells.base_elevation_m[index], 0);
+    else if (layer === "ocean_currents") rgb = modelOcean(index)
+      ? paletteColor(currentSpeedPalette,cells.ocean_current_speed_ms[index]/(currentSpeedLimit()||1)) : climateMapLand;
+    else if (layer === "ocean_heat") rgb = oceanHeatColor(cells[definition.field][index],maxAbs);
+    else if (layer === "seasonal_winds") rgb = modelOcean(index)?climateMapOcean:climateMapLand;
+    else if (layer === "coastal_upwelling") rgb = modelOcean(index)
+      ? paletteColor(upwellingPalette,cells.seasonal_upwelling_index[index][state.climateQuarter]) : climateMapLand;
     else if (definition?.diverging) rgb = elevationContributionColor(cells[definition.field][index],maxAbs);
     else if (layer === "land") rgb = displayOcean(index) ? [29,82,104] :
       state.seaLevel===state.world.sea_level_m&&cells.surface_class_code[index]===1?[55,145,173]:[124,139,94];
@@ -362,7 +381,7 @@ function draw() {
   if($("showRivers").checked) drawRivers(t, firstLeft);
   if(state.layer==="hydrology") drawEstuaries(t, firstLeft);
   if($("showBoundaries").checked) drawBoundaries(t, firstLeft);
-  if($("showWinds").checked) drawWinds(t, firstLeft);
+  if(state.layer==="ocean_currents"||state.layer==="seasonal_winds"||$("showWinds").checked) drawWinds(t, firstLeft);
   if($("showPotentialConnections").checked) drawPotentialConnections(t, firstLeft);
   if($("showDevelopedLinks").checked||state.selectedExchangeIndex!==null) drawDevelopedLinks(t, firstLeft);
   if($("showCandidateCentres").checked) drawCandidateCentres(t, firstLeft);
@@ -842,19 +861,38 @@ function updateRiverInteractionState() {
 }
 
 function drawWinds(t, firstLeft) {
-  const step=Math.max(6,Math.round(state.world.grid_width/40));
-  const length=Math.max(4,Math.min(12,t.drawW/state.world.grid_width*step*.35));
   const cells=state.world.cell_columns;
-  ctx.save();ctx.strokeStyle="#e9f2dfb8";ctx.fillStyle="#e9f2dfb8";ctx.lineWidth=Math.max(1,devicePixelRatio*.65);
-  for(let copy=-1;copy<=2;copy++) for(let y=Math.floor(step/2);y<state.world.grid_height;y+=step) for(let x=Math.floor(step/2);x<state.world.grid_width;x+=step){
-    const index=y*state.world.grid_width+x;
-    const fraction=(cells.world_x_km[index]/state.world.width_km-state.seam+1)%1;
-    const px=firstLeft+copy*t.drawW+fraction*t.drawW, py=t.top+cells.world_y_km[index]/state.world.height_km*t.drawH;
-    const windX=cells.wind_x[index], windY=cells.wind_y[index];
-    const ex=px+windX*length, ey=py+windY*length;
-    ctx.beginPath();ctx.moveTo(px-windX*length*.45,py-windY*length*.45);ctx.lineTo(ex,ey);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-windX*3-windY*2,ey-windY*3+windX*2);ctx.lineTo(ex-windX*3+windY*2,ey-windY*3-windX*2);ctx.closePath();ctx.fill();
-  } ctx.restore();
+  const {grid_width:w,grid_height:h}=state.world;
+  const current=state.layer==="ocean_currents", seasonal=state.layer==="seasonal_winds";
+  const d=devicePixelRatio||1, stepX=Math.max(1,Math.round(26*d*w/t.drawW));
+  const stepY=Math.max(1,Math.round(26*d*h/t.drawH));
+  const seam=Math.round(state.seam*w), speedLimit=current?(currentSpeedLimit()||1):1;
+  ctx.save();
+  ctx.strokeStyle=ctx.fillStyle=current?"#efffff":"#e9f2dfd9";
+  ctx.lineWidth=Math.max(1,d*.65);
+  for(let y=Math.floor(stepY/2);y<h;y+=stepY){
+    const py=t.top+(y+.5)/h*t.drawH;
+    if(py<0||py>canvas.height)continue;
+    for(let x=Math.floor(stepX/2);x<w;x+=stepX){
+      const index=y*w+x;
+      if(current&&!modelOcean(index))continue;
+      const vx=current?cells.ocean_current_u_ms[index]:seasonal?cells.seasonal_wind_x[index][state.climateQuarter]:cells.wind_x[index];
+      const vy=current?-cells.ocean_current_v_ms[index]:seasonal?cells.seasonal_wind_y[index][state.climateQuarter]:cells.wind_y[index];
+      const speed=Math.hypot(vx,vy);
+      if(!speed)continue;
+      const ux=vx/speed, uy=vy/speed;
+      const length=d*(current?4+7*Math.min(1,speed/speedLimit):9);
+      const fraction=((x+.5-seam+w)%w)/w;
+      for(let copy=-1;copy<=2;copy++){
+        const px=firstLeft+(copy+fraction)*t.drawW;
+        if(px<0||px>canvas.width)continue;
+        const ex=px+ux*length, ey=py+uy*length;
+        ctx.beginPath();ctx.moveTo(px-ux*length*.45,py-uy*length*.45);ctx.lineTo(ex,ey);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-d*(ux*3+uy*2),ey+d*(-uy*3+ux*2));ctx.lineTo(ex+d*(-ux*3+uy*2),ey-d*(uy*3+ux*2));ctx.closePath();ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 function drawBoundaries(t, firstLeft) {
@@ -1081,152 +1119,7 @@ function renderFoodPotential(c,ocean) {
   });
 }
 
-const capacityNutrientDefinitions = [
-  ["energy","Energy","energy_kcal_per_year","energy_requirement_kcal_per_day",false],
-  ["protein","Protein","protein_kg_per_year","protein_requirement_g_per_day",true],
-  ["fat","Fat","fat_kg_per_year","fat_requirement_g_per_day",true],
-  ["fibre","Fibre","fibre_kg_per_year","fibre_requirement_g_per_day",true],
-  ["animal_derived_protein","Animal-derived protein","animal_derived_protein_kg_per_year","animal_derived_protein_requirement_g_per_day",true],
-];
-
-function carryingCapacityForCell(index) {
-  const c=materializeCell(index), catalog=state.world.carrying_capacity_catalog;
-  const species=catalog.species[state.capacitySpecies], scenario=catalog.scenarios[state.capacityScenario], technology=catalog.technologies[state.capacityTechnology];
-  const usableLand=modelLandCell(c)?state.world.cell_width_km*state.world.cell_height_km:0;
-  const production=[];
-  const totals={energy_kcal_per_year:0,protein_kg_per_year:0,fat_kg_per_year:0,fibre_kg_per_year:0,animal_derived_protein_kg_per_year:0};
-  let laborHours=0;
-  const allocationEntries=Object.keys(scenario.land_class_allocation_fraction||{}).length
-    ? Object.entries(scenario.land_class_allocation_fraction).flatMap(([landClass,allocations])=>Object.entries(allocations).map(([systemId,allocation])=>[systemId,allocation,landClass]))
-    : Object.entries(scenario.land_allocation_fraction).map(([systemId,allocation])=>[systemId,allocation,null]);
-  allocationEntries.forEach(([systemId,allocation,landClass])=>{
-    const system=catalog.production_systems[systemId], food=catalog.foods[system.output_food_id], prefix=foodPotentialPrefix(systemId);
-    const capabilityEntries=Object.entries(system.land_capability_weights||{all_usable:1});
-    const compatibleFraction=landClass
-      ? (c[`land_capability_${landClass}_fraction`]||0)*(system.land_capability_weights[landClass]||0)
-      : capabilityEntries.reduce((total,[name,weight])=>total+weight*(name==="all_usable"?(usableLand?1:0):(c[`land_capability_${name}_fraction`]||0)),0);
-    const areaHa=state.world.cell_width_km*state.world.cell_height_km*compatibleFraction*100*allocation, baseYield=c[`${prefix}_yield_kg_per_ha_year`], realizedYield=baseYield*technology.yield_multiplier_by_system[systemId], grossFood=realizedYield*areaHa;
-    const conversionFraction=system.conversion_output_mass_fraction||1, conversionInput=system.conversion_input_food_id?grossFood/conversionFraction:grossFood, conversionLoss=conversionInput-grossFood;
-    const processing=Math.min(1,system.processing_survival*technology.processing_survival_multiplier), storage=Math.min(1,system.storage_survival*technology.storage_survival_multiplier);
-    const edibleBeforeProcessing=grossFood*system.edible_fraction, afterProcessing=edibleBeforeProcessing*processing, edibleFood=afterProcessing*storage, digestibility=species.food_digestibility[food.id];
-    const usable={energy_kcal_per_year:edibleFood*food.energy_kcal_per_edible_kg*digestibility,protein_kg_per_year:edibleFood*food.protein_kg_per_edible_kg*digestibility,fat_kg_per_year:edibleFood*food.fat_kg_per_edible_kg*digestibility,fibre_kg_per_year:edibleFood*food.fibre_kg_per_edible_kg*digestibility,animal_derived_protein_kg_per_year:food.is_animal_derived?edibleFood*food.protein_kg_per_edible_kg*digestibility:0};
-    Object.keys(totals).forEach(key=>totals[key]+=usable[key]);
-    const factorValues=Object.fromEntries(Object.keys(suitabilityLabels).map(name=>[name,c[`${prefix}_${name}_suitability`]])), minimum=Math.min(...Object.values(factorValues));
-    const limitingEnvironment=Object.keys(factorValues).filter(name=>Math.abs(factorValues[name]-minimum)<=Math.max(1e-12,1e-9*Math.max(Math.abs(factorValues[name]),Math.abs(minimum))));
-    const labor=areaHa*system.labor_hours_per_ha_year*technology.labor_multiplier_by_system[systemId];laborHours+=labor;
-    production.push({systemId,system,food,allocation,landClass,compatibleFraction,areaHa,realizedYield,grossFood,conversionFraction,conversionInput,conversionLoss,edibleFood,digestibility,processing,storage,usable,environmentFactor:minimum,limitingEnvironment,labor});
-  });
-  const capacities={};
-  capacityNutrientDefinitions.forEach(([id,,totalKey,requirementKey,grams])=>{const requirement=species[requirementKey];capacities[id]=requirement===0?null:totals[totalKey]/(requirement*365/(grams?1000:1));});
-  const binding=Object.entries(capacities).filter(([,value])=>value!==null), population=Math.min(...binding.map(([,value])=>value));
-  const limiting=binding.filter(([,value])=>Math.abs(value-population)<=Math.max(1e-12,1e-9*Math.max(Math.abs(value),Math.abs(population)))).map(([name])=>name);
-  let warning="Food ceiling only";
-  if(usableLand===0)warning="Marine production is not implemented";else if(production.every(item=>item.grossFood===0))warning="The scenario produces no food here";else if(population===0)warning="The selected foods are nutritionally infeasible";
-  return {c,catalog,species,scenario,technology,usableLand,production,totals,capacities,population,limiting,laborHours,warning};
-}
-
 function compactNumber(value,digits=1) { return Number.isFinite(value)?value.toLocaleString(undefined,{maximumFractionDigits:digits}):"—"; }
-
-function renderCapacity() {
-  if(!state.world?.carrying_capacity_catalog)return;
-  const empty=state.selectedIndex===null;$("capacityEmpty").hidden=!empty;$("capacityResults").hidden=empty;
-  if(empty){$("capacityCellLabel").textContent="Select a world cell to begin.";return;}
-  const result=carryingCapacityForCell(state.selectedIndex), c=result.c;
-  $("capacityCellLabel").textContent=`Cell ${c.x_index}, ${c.y_index} · ${c.world_x_km.toFixed(0)} km E · ${c.world_y_km.toFixed(0)} km S · ${climateLabel(c)}`;
-  $("capacityPopulation").textContent=Math.floor(result.population).toLocaleString();
-  $("capacityPopulationDetail").textContent=`${compactNumber(result.population,1)} fractional people across ${compactNumber(result.usableLand,0)} km² usable land`;
-  $("capacityDensity").textContent=result.usableLand?compactNumber(result.population/result.usableLand,1):"0";
-  $("capacityLimiting").textContent=result.limiting.map(humanize).join(" + ");$("capacityWarning").textContent=result.warning;
-  $("capacityLabor").textContent=result.population?compactNumber(result.laborHours/result.population,0):"—";
-  const allocatedArea=result.production.reduce((sum,item)=>sum+item.areaHa/100,0);
-  $("capacityAllocatedLand").textContent=`${compactNumber(allocatedArea,1)} km² allocated on compatible land`;
-  $("capacityCalibration").textContent=`${result.catalog.calibration_status[0].toUpperCase()+result.catalog.calibration_status.slice(1)} values · ${result.technology.name}`;
-  const nutrientHolder=$("capacityNutrients");nutrientHolder.replaceChildren();const finite=Object.values(result.capacities).filter(value=>value!==null), maximum=Math.max(...finite,1);
-  capacityNutrientDefinitions.forEach(([id,label,totalKey])=>{const value=result.capacities[id],row=document.createElement("div");row.className=`capacity-nutrient${result.limiting.includes(id)?" limiting":""}`;const heading=document.createElement("div");heading.innerHTML=`<span>${escapeHtml(label)}</span><strong>${value===null?"Non-binding":`${compactNumber(value,1)} people`}</strong>`;const track=document.createElement("div");track.className="capacity-track";const bar=document.createElement("i");bar.style.width=`${value===null?100:Math.max(2,value/maximum*100)}%`;track.appendChild(bar);const total=document.createElement("small"),unit=totalKey==="energy_kcal_per_year"?"kcal/year":"kg/year";total.textContent=`${compactNumber(result.totals[totalKey],totalKey==="energy_kcal_per_year"?0:1)} ${unit} usable`;row.append(heading,track,total);nutrientHolder.appendChild(row);});
-  const productionHolder=$("capacityProduction");productionHolder.replaceChildren();
-  result.production.forEach(item=>{const card=document.createElement("article");card.className="capacity-production-card";const landClasses=item.landClass?humanize(item.landClass):Object.keys(item.system.land_capability_weights||{all_usable:1}).map(humanize).join(" + "),conversion=item.system.conversion_input_food_id?`<div><dt>Biomass conversion</dt><dd>${Math.round(item.conversionFraction*100)}% · ${compactNumber(item.conversionInput,0)} kg input → ${compactNumber(item.grossFood,0)} kg output</dd></div>`:"";card.innerHTML=`<div class="capacity-production-head"><div><span>${escapeHtml(item.system.name)}</span><small>${Math.round(item.allocation*100)}% of ${escapeHtml(landClasses)} · ${compactNumber(item.areaHa,0)} ha</small></div><strong>${compactNumber(item.realizedYield,0)}<small> kg/ha/yr</small></strong></div><div class="capacity-flow"><span><small>Gross output</small><strong>${compactNumber(item.grossFood,0)} kg</strong></span><i>→</i><span><small>Edible after losses</small><strong>${compactNumber(item.edibleFood,0)} kg</strong></span><i>→</i><span><small>${escapeHtml(result.species.name)}-usable energy</small><strong>${compactNumber(item.usable.energy_kcal_per_year,0)} kcal</strong></span></div><dl><div><dt>Compatible cell area</dt><dd>${Math.round(item.compatibleFraction*100)}%</dd></div>${conversion}<div><dt>Environmental potential</dt><dd>${Math.round(item.environmentFactor*100)}% · ${escapeHtml(item.limitingEnvironment.map(humanize).join(", "))}</dd></div><div><dt>Processing / storage survival</dt><dd>${Math.round(item.processing*100)}% / ${Math.round(item.storage*100)}%</dd></div><div><dt>Species digestibility</dt><dd>${Math.round(item.digestibility*100)}%</dd></div><div><dt>Annual labor</dt><dd>${compactNumber(item.labor,0)} hours</dd></div></dl>`;productionHolder.appendChild(card);});
-}
-
-function populateCapacityControls() {
-  const catalog=state.world.carrying_capacity_catalog;
-  const populate=(id,records,current)=>{const select=$(id);select.replaceChildren();Object.entries(records).forEach(([key,value])=>{const option=document.createElement("option");option.value=key;option.textContent=value.name;option.selected=key===current;select.appendChild(option);});};
-  populate("capacitySpecies",catalog.species,state.capacitySpecies);populate("capacityScenario",catalog.scenarios,state.capacityScenario);populate("capacityTechnology",catalog.technologies,state.capacityTechnology);
-}
-
-function settlementProductionLedger(index) {
-  const c=materializeCell(index),catalog=state.world.carrying_capacity_catalog,scenario=catalog.scenarios[state.settlementScenario],technology=catalog.technologies[state.settlementTechnology],cellArea=state.world.cell_width_km*state.world.cell_height_km;
-  const terrestrial=modelLandCell(c),flows=[],unusedLand={};
-  state.world.land_capability_names.forEach(name=>unusedLand[name]=cellArea*(c[`land_capability_${name}_fraction`]||0));
-  const allocations=Object.keys(scenario.land_class_allocation_fraction||{}).length
-    ? Object.entries(scenario.land_class_allocation_fraction).flatMap(([landClass,values])=>Object.entries(values).map(([systemId,fraction])=>[systemId,fraction,landClass]))
-    : Object.entries(scenario.land_allocation_fraction).map(([systemId,fraction])=>[systemId,fraction,null]);
-  allocations.forEach(([systemId,fraction,landClass])=>{
-    const system=catalog.production_systems[systemId],food=catalog.foods[system.output_food_id],prefix=foodPotentialPrefix(systemId);
-    const compatible=landClass
-      ? cellArea*(c[`land_capability_${landClass}_fraction`]||0)*(system.land_capability_weights[landClass]||0)
-      : cellArea*Object.entries(system.land_capability_weights).reduce((sum,[name,weight])=>sum+weight*(name==="all_usable"?(terrestrial?1:0):(c[`land_capability_${name}_fraction`]||0)),0);
-    const allocatedArea=compatible*fraction,grossOutput=(c[`${prefix}_yield_kg_per_ha_year`]||0)*technology.yield_multiplier_by_system[systemId]*allocatedArea*100;
-    const grossInput=system.conversion_input_food_id?grossOutput/system.conversion_output_mass_fraction:grossOutput,processing=Math.min(1,system.processing_survival*technology.processing_survival_multiplier),storage=Math.min(1,system.storage_survival*technology.storage_survival_multiplier),edibleBefore=grossOutput*system.edible_fraction,afterProcessing=edibleBefore*processing,edible=afterProcessing*storage;
-    flows.push({systemId,name:system.name,domain:"Terrestrial",landClass,foodId:food.id,allocation:fraction,sourceArea:landClass?cellArea*(c[`land_capability_${landClass}_fraction`]||0):compatible,allocatedArea,grossInput,grossOutput,conversionLoss:grossInput-grossOutput,inedibleLoss:grossOutput-edibleBefore,processingLoss:edibleBefore-afterProcessing,storageLoss:afterProcessing-edible,edible,labor:allocatedArea*100*system.labor_hours_per_ha_year*technology.labor_multiplier_by_system[systemId]});
-    if(landClass)unusedLand[landClass]=Math.max(0,(unusedLand[landClass]||0)-allocatedArea);
-  });
-  flows.push(...SettlementSolver.aquaticFlows(c,catalog,technology));
-  const supply={},losses={conversion:0,inedible:0,processing:0,storage:0};let labor=0;
-  flows.forEach(flow=>{supply[flow.foodId]=(supply[flow.foodId]||0)+flow.edible;losses.conversion+=flow.conversionLoss;losses.inedible+=flow.inedibleLoss;losses.processing+=flow.processingLoss;losses.storage+=flow.storageLoss;labor+=flow.labor;});
-  return {c,catalog,scenario,technology,cellArea,terrestrial,flows,unusedLand,supply,losses,labor};
-}
-
-function renderSettlement() {
-  if(!state.world?.carrying_capacity_catalog)return;const empty=state.selectedIndex===null;$("settlementEmpty").hidden=!empty;$("settlementResults").hidden=empty;if(empty){$("settlementCellLabel").textContent="Select a world cell to begin.";return;}
-  const ledger=settlementProductionLedger(state.selectedIndex),totalPercent=Object.values(state.settlementMix).reduce((sum,value)=>sum+value,0),valid=Math.abs(totalPercent-100)<1e-9&&Object.values(state.settlementMix).some(value=>value>0)&&Object.values(state.settlementMix).every(value=>value>=0);$("settlementMixTotal").textContent=`${compactNumber(totalPercent,1)}% total`;$("settlementMixTotal").style.color=valid?"":"#e1ab91";$("settlementInvalid").hidden=valid;
-  const c=ledger.c;$("settlementCellLabel").textContent=`Cell ${c.x_index}, ${c.y_index} · ${c.world_x_km.toFixed(0)} km E · ${c.world_y_km.toFixed(0)} km S · ${ledger.terrestrial?climateLabel(c):"open water"}`;
-  if(!valid){$("settlementPopulation").textContent="—";return;}const mix=Object.fromEntries(Object.entries(state.settlementMix).map(([id,value])=>[id,value/100])),result=SettlementSolver.evaluate(ledger,mix),population=result.population,totalSupply=Object.values(ledger.supply).reduce((a,b)=>a+b,0),totalUnused=Object.values(result.unused).reduce((a,b)=>a+b,0),binding=result.bindingNutrients.map(item=>{const [species,nutrient]=item.split(":");return `${ledger.catalog.species[species].name} ${humanize(nutrient)}`;});
-  $("settlementPopulation").textContent=Math.floor(population).toLocaleString();$("settlementPopulationDetail").textContent=`${compactNumber(population,1)} people · fixed requested composition`;$("settlementBinding").textContent=binding.length?binding.slice(0,2).join(" + "):"No positive capacity";$("settlementWarning").textContent=population?`${result.bindingFoods.length} food stream${result.bindingFoods.length===1?"":"s"} fully allocated · ${compactNumber((result.laborCapacityUtilization||0)*100,1)}% labor capacity used`:"This composition is nutritionally or labor infeasible here";$("settlementUtilization").textContent=totalSupply?`${compactNumber((totalSupply-totalUnused)/totalSupply*100,1)}%`:"0%";$("settlementLabor").textContent=population?compactNumber(result.activeLabor/population,0):"—";
-  const speciesHolder=$("settlementPopulationBySpecies");speciesHolder.replaceChildren();result.speciesIds.forEach(speciesId=>{const species=ledger.catalog.species[speciesId],card=document.createElement("div");card.className="capacity-nutrient";card.innerHTML=`<div><span>${escapeHtml(species.name)}</span><strong>${compactNumber(population*mix[speciesId],1)} people</strong></div><div class="capacity-track"><i style="width:${mix[speciesId]*100}%"></i></div><small>${compactNumber(mix[speciesId]*100,1)}% fixed share</small>`;speciesHolder.appendChild(card);});
-  const activeFoods=Object.keys(ledger.supply).filter(foodId=>ledger.supply[foodId]>0),foodHolder=$("settlementFoods");foodHolder.innerHTML=`<table><thead><tr><th>Food</th><th>Supply kg</th>${result.speciesIds.map(id=>`<th>${escapeHtml(ledger.catalog.species[id].name)} kg</th>`).join("")}<th>Unused kg</th></tr></thead><tbody>${activeFoods.map(foodId=>`<tr><td>${escapeHtml(ledger.catalog.foods[foodId].name)}</td><td>${compactNumber(ledger.supply[foodId],1)}</td>${result.speciesIds.map(id=>`<td>${compactNumber(result.allocation[id][foodId]||0,1)}</td>`).join("")}<td class="unused">${compactNumber(result.unused[foodId]||0,1)}</td></tr>`).join("")||`<tr><td colspan="4">No food production in this cell.</td></tr>`}</tbody></table>`;$("settlementFoodSummary").textContent=`${compactNumber(totalSupply,0)} kg stored edible supply`;
-  const flowHolder=$("settlementFlows");flowHolder.replaceChildren();ledger.flows.filter(flow=>flow.grossOutput>0).forEach(flow=>{const card=document.createElement("article");card.className="capacity-production-card";card.innerHTML=`<div class="capacity-production-head"><div><span>${escapeHtml(flow.name)}</span><small>${escapeHtml(flow.domain)}${flow.landClass?` · ${escapeHtml(humanize(flow.landClass))}`:""}</small></div><strong>${compactNumber(flow.edible,0)}<small> edible kg/yr</small></strong></div><div class="capacity-flow"><span><small>Gross input</small><strong>${compactNumber(flow.grossInput,0)} kg</strong></span><i>→</i><span><small>Gross output</small><strong>${compactNumber(flow.grossOutput,0)} kg</strong></span><i>→</i><span><small>After processing & storage</small><strong>${compactNumber(flow.edible,0)} kg</strong></span></div><dl><div><dt>Conversion loss</dt><dd>${compactNumber(flow.conversionLoss,0)} kg</dd></div><div><dt>Processing + storage loss</dt><dd>${compactNumber(flow.processingLoss+flow.storageLoss,0)} kg</dd></div><div><dt>Annual labor</dt><dd>${compactNumber(flow.labor,0)} hours</dd></div></dl>`;flowHolder.appendChild(card);});
-  $("settlementResourceSummary").textContent=`${ledger.flows.filter(flow=>flow.domain==="Aquatic"&&flow.grossOutput>0).length?"Aquatic access present":"No aquatic access"} · ${ledger.flows.length} flows`;const fillDl=(id,values,suffix)=>{$(id).innerHTML=Object.entries(values).map(([name,value])=>`<div><dt>${escapeHtml(humanize(name))}</dt><dd>${compactNumber(value,1)} ${suffix}</dd></div>`).join("");};fillDl("settlementUnusedLand",ledger.unusedLand,"km²");fillDl("settlementLosses",ledger.losses,"kg");$("settlementInterpretation").textContent=population?`This portfolio supports ${compactNumber(population,1)} people while preserving the requested mix. ${totalUnused>0?`${compactNumber(totalUnused,0)} kg of stored food remains stranded by the binding nutritional allocation.`:"All stored food is allocated."}`:"At least one folk has a positive nutrient requirement that the available food streams cannot satisfy at the requested share.";
-}
-
-function allocateSettlementUnits(ids,totalUnits,weights={}) {
-  if(!ids.length)return {};
-  const weightTotal=ids.reduce((sum,id)=>sum+Math.max(0,weights[id]||0),0),shares=ids.map((id,index)=>{const raw=weightTotal?totalUnits*Math.max(0,weights[id]||0)/weightTotal:totalUnits/ids.length,units=Math.floor(raw);return {id,index,units,fraction:raw-units};}),assigned=shares.reduce((sum,item)=>sum+item.units,0);
-  shares.sort((a,b)=>b.fraction-a.fraction||a.index-b.index);for(let i=0;i<totalUnits-assigned;i++)shares[i%shares.length].units+=1;
-  return Object.fromEntries(shares.map(item=>[item.id,item.units]));
-}
-
-function setSettlementShare(speciesId,value) {
-  if(!Number.isFinite(value))return;
-  const ids=Object.keys(state.world.carrying_capacity_catalog.species),lockedOthers=ids.filter(id=>id!==speciesId&&state.settlementMixLocks.has(id)),adjustableOthers=ids.filter(id=>id!==speciesId&&!state.settlementMixLocks.has(id)),lockedUnits=lockedOthers.reduce((sum,id)=>sum+Math.round((state.settlementMix[id]||0)*10),0),availableUnits=Math.max(0,1000-lockedUnits);
-  let requestedUnits=Math.max(0,Math.min(availableUnits,Math.round(value*10)));
-  if(!adjustableOthers.length)requestedUnits=availableUnits;
-  state.settlementMix[speciesId]=requestedUnits/10;
-  const distributed=allocateSettlementUnits(adjustableOthers,availableUnits-requestedUnits,Object.fromEntries(adjustableOthers.map(id=>[id,Math.round((state.settlementMix[id]||0)*10)])));
-  adjustableOthers.forEach(id=>state.settlementMix[id]=(distributed[id]||0)/10);
-}
-
-function equalizeSettlementMix() {
-  const ids=Object.keys(state.world.carrying_capacity_catalog.species),adjustable=ids.filter(id=>!state.settlementMixLocks.has(id));if(!adjustable.length)return;
-  const lockedUnits=ids.filter(id=>state.settlementMixLocks.has(id)).reduce((sum,id)=>sum+Math.round((state.settlementMix[id]||0)*10),0),distributed=allocateSettlementUnits(adjustable,Math.max(0,1000-lockedUnits));
-  adjustable.forEach(id=>state.settlementMix[id]=(distributed[id]||0)/10);updateSettlementMixControls();renderSettlement();
-}
-
-function resetSettlementMix() {
-  Object.keys(state.world.carrying_capacity_catalog.species).forEach(id=>state.settlementMix[id]=defaultSettlementMix[id]||0);state.settlementMixLocks.clear();updateSettlementMixControls();renderSettlement();
-}
-
-function displaySettlementShare(value) {const rounded=Math.round((value||0)*10)/10;return Number.isInteger(rounded)?rounded.toFixed(0):rounded.toFixed(1);}
-
-function updateSettlementMixControls(activeSpeciesId=null) {
-  const catalog=state.world.carrying_capacity_catalog,bar=$("settlementMixBar");bar.replaceChildren();const description=[];
-  Object.entries(catalog.species).forEach(([speciesId,species],index)=>{const value=state.settlementMix[speciesId]||0,row=$("settlementMix").querySelector(`[data-species-id="${speciesId}"]`),input=row?.querySelector("input"),button=row?.querySelector("button");if(input){if(speciesId!==activeSpeciesId)input.value=displaySettlementShare(value);input.disabled=state.settlementMixLocks.has(speciesId);}if(button){const locked=state.settlementMixLocks.has(speciesId);button.textContent=locked?"Locked":"Lock";button.setAttribute("aria-pressed",String(locked));button.title=locked?`Unlock ${species.name}`:`Keep ${species.name} fixed while other shares change`;}
-    if(value>0){const segment=document.createElement("i");segment.style.width=`${value}%`;segment.style.background=settlementMixColors[index%settlementMixColors.length];segment.title=`${species.name}: ${displaySettlementShare(value)}%`;bar.appendChild(segment);}description.push(`${species.name} ${displaySettlementShare(value)}%`);
-  });bar.setAttribute("aria-label",description.join(", "));
-}
-
-function populateSettlementControls() {
-  const catalog=state.world.carrying_capacity_catalog,populate=(id,records,current)=>{const select=$(id);select.replaceChildren();Object.entries(records).forEach(([key,value])=>{const option=document.createElement("option");option.value=key;option.textContent=value.name;option.selected=key===current;select.appendChild(option);});};populate("settlementScenario",catalog.scenarios,state.settlementScenario);populate("settlementTechnology",catalog.technologies,state.settlementTechnology);const holder=$("settlementMix");holder.replaceChildren();Object.entries(catalog.species).forEach(([speciesId,species])=>{if(!(speciesId in state.settlementMix))state.settlementMix[speciesId]=0;const row=document.createElement("div"),label=document.createElement("label"),name=document.createElement("span"),field=document.createElement("span"),input=document.createElement("input"),lock=document.createElement("button");row.className="settlement-mix-row";row.dataset.speciesId=speciesId;name.textContent=species.name;label.appendChild(name);field.className="settlement-mix-field";input.type="number";input.min="0";input.max="100";input.step="0.1";input.setAttribute("aria-label",`${species.name} percentage`);input.addEventListener("input",()=>{setSettlementShare(speciesId,Number(input.value));updateSettlementMixControls(speciesId);renderSettlement();});input.addEventListener("change",()=>updateSettlementMixControls());field.appendChild(input);label.appendChild(field);lock.type="button";lock.className="settlement-lock";lock.addEventListener("click",()=>{if(state.settlementMixLocks.has(speciesId))state.settlementMixLocks.delete(speciesId);else state.settlementMixLocks.add(speciesId);updateSettlementMixControls();});row.append(label,lock);holder.appendChild(row);});updateSettlementMixControls();
-}
 
 function inspectCell(index) {
   const c=materializeCell(index);
@@ -1255,6 +1148,21 @@ function inspectCell(index) {
   }
   $("latitude").textContent=`${Math.abs(c.latitude_deg).toFixed(1)}° ${c.latitude_deg>=0?"N":"S"}`; $("temperatureRange").textContent=`±${c.seasonal_temperature_amplitude_c.toFixed(1)} °C`;
   $("continentality").textContent=oceanDistanceBand(c); $("prevailingWind").textContent=`${compass(c.wind_x,c.wind_y)} (${c.wind_x.toFixed(2)}, ${c.wind_y.toFixed(2)})`;
+  $("seasonalWindRow").hidden = !c.seasonal_wind_x;
+  if (c.seasonal_wind_x) {
+    $("seasonalWind").textContent = c.seasonal_wind_x.map((x, quarter) =>
+      `Q${quarter + 1} ${compass(x, c.seasonal_wind_y[quarter])}`).join(" · ");
+  }
+  const hasCurrent = modelOceanCell(c) && Number.isFinite(c.ocean_current_speed_ms);
+  $("oceanCurrentRow").hidden = !hasCurrent;
+  if (hasCurrent) {
+    $("oceanCurrent").textContent = c.ocean_current_speed_ms > 0
+      ? `${compass(c.ocean_current_u_ms, -c.ocean_current_v_ms)} · ${c.ocean_current_speed_ms.toFixed(2)} m/s`
+      : "0.00 m/s";
+  }
+  const hasUpwelling = modelOceanCell(c) && Number.isFinite(c.annual_upwelling_index);
+  $("upwellingRow").hidden = !hasUpwelling;
+  if (hasUpwelling) $("upwelling").textContent = c.annual_upwelling_index.toFixed(2);
   $("latitudeTemperature").textContent=`${c.temperature_latitude_c.toFixed(1)} °C`; $("elevationCooling").textContent=signedDegrees(c.temperature_elevation_effect_c); $("oceanModeration").textContent=signedDegrees(c.temperature_ocean_effect_c);
   $("backgroundPrecipitation").textContent=`${Math.round(c.background_precipitation_mm).toLocaleString()} mm`; $("orographicPrecipitation").textContent=`+${Math.round(c.orographic_precipitation_mm).toLocaleString()} mm`;
   const ocean=modelOceanCell(c), river=c.river_segment_id>=0, lake=c.lake_id>=0?state.world.lakes[c.lake_id]:null;
@@ -1312,14 +1220,24 @@ function inspectCell(index) {
   $("growthFormCover").textContent=openWater?"—":`${Math.round(c.tree_cover_fraction*100)} / ${Math.round(c.shrub_cover_fraction*100)} / ${Math.round(c.grass_cover_fraction*100)}% tree/shrub/grass`;
   $("potentialBiomass").textContent=openWater?"—":`${c.potential_biomass_kg_m2.toFixed(1)} kg/m²`;
   $("flammability").textContent=openWater?"—":`${Math.round(c.vegetation_flammability*100)}%`;
+  const supportModel = state.world.reference_food_support;
+  $("localFoodSummaryTitle").textContent = supportModel ? "Local food support" : "Legacy population support";
+  $("localFoodSummary").textContent = `${compactNumber(c.local_food_support_people ?? c.population_support_conservative_people,2)} people`;
+  const constraints = supportModel?.constraints.filter((_,i)=>(c.local_food_support_constraints & (1<<i))!==0);
+  const referenceName = supportModel?.catalogue_records ? "Catalogue rain-fed map reference"
+    : supportModel?.options ? "Flexible rain-fed map reference"
+    : state.world.carrying_capacity_catalog?.reference_portfolios?.[supportModel?.scenario]?.name;
+  $("localFoodConstraint").textContent = supportModel
+    ? [referenceName, constraints?.map(humanize).join(", ")].filter(Boolean).join(" · ")
+    : "Food and habitability proxy from this world export";
+  $("settlementSuitability").textContent = Number.isFinite(c.settlement_suitability)
+    ? `${compactNumber(c.settlement_suitability*100,1)}%` : "—";
   renderFoodPotential(c,ocean);
   renderResourcePotential(c);
   renderExplainability();
   updateMapLegend();
   draw();
   if(!$("atlasPanel").hidden) renderAtlas();
-  if(!$("capacityPanel").hidden) renderCapacity();
-  if(!$("settlementPanel").hidden) renderSettlement();
 }
 
 function clearRiverSelection(restorePrevious=false) {
@@ -1499,6 +1417,17 @@ function percentileForCell(field,index,stats,value) {
 function activeLayerValue(index) {
   if(index===null||index===undefined)return "—";
   const definition=activeLayerDefinition(),value=definition.field?state.world.cell_columns[definition.field]?.[index]:null;
+  if(definition.marineOnly&&!modelOcean(index))return "Outside the ocean";
+  if(state.layer==="ocean_currents"&&value>0){
+    const {ocean_current_u_ms:u,ocean_current_v_ms:v}=state.world.cell_columns;
+    return `${formatFieldValue(definition.field,value,definition.unit)} toward ${compass(u[index],-v[index])}`;
+  }
+  if(state.layer==="ocean_heat")return `${value>0?"+":""}${formatFieldValue(definition.field,value,definition.unit)}`;
+  if(state.layer==="seasonal_winds"){
+    const q=state.climateQuarter, y=state.world.cell_columns.seasonal_wind_y[index][q];
+    return `Q${q+1} · toward ${compass(value[q],y)}`;
+  }
+  if(state.layer==="coastal_upwelling")return `${value[state.climateQuarter].toFixed(2)} / 1`;
   if(state.layer==="continentality")return oceanDistanceBand(materializeCell(index));
   if(state.layer==="wagon_cost")return wagonTravelSummary(value);
   if(definition.soilOnly&&!modelLand(index))return "No terrestrial mineral soil";
@@ -1523,14 +1452,32 @@ function updateMapLegend() {
   const definition=activeLayerDefinition(),field=definition.field,value=state.selectedIndex===null?null:state.world.cell_columns[field]?.[state.selectedIndex];
   $("activeLayerLabel").textContent=definition.label;
   $("legendUnit").textContent=definition.legend;
-  const stats=definition.categorical?null:statisticsForField(field),percentile=percentileForCell(field,state.selectedIndex,stats,value);
+  const stats=definition.categorical||definition.quarterly||definition.marineOnly?null:statisticsForField(field),percentile=percentileForCell(field,state.selectedIndex,stats,value);
   const precipitationSurface=state.layer==="precipitation"&&state.selectedIndex!==null?(modelOcean(state.selectedIndex)?"ocean":"land"):null;
   $("legendSelected").textContent=state.selectedIndex===null?"Select a cell":state.layer==="wagon_cost"?`${formatFieldValue(field,value,definition.unit)} · ${wagonTravelSummary(value)}${percentile===null?"":` · land P${percentile}`}`:`${activeLayerValue(state.selectedIndex)}${precipitationSurface?` · ${precipitationSurface}`:""}${percentile===null?"":` · P${percentile}`}`;
   if(stats){$("legendMin").textContent=formatFieldValue(field,stats.min,definition.unit);$("legendMedian").textContent=`${definition.soilOnly||state.layer==="productivity"||state.layer==="wagon_cost"?"land":"world"} median ${formatFieldValue(field,stats.median,definition.unit)}`;$("legendMax").textContent=formatFieldValue(field,stats.max,definition.unit);}else{$("legendMin").textContent="categories";$("legendMedian").textContent="exact class on hover";$("legendMax").textContent="";}
   const ramps={terrain:"linear-gradient(90deg,#082f49,#1c7685,#6e925d,#b58c5d,#eee7d4)",climate:"linear-gradient(90deg,#284775,#bde0df,#76a65e,#bd4534)",water:"linear-gradient(90deg,#252e2b,#256b7c,#65d0d5)",soil:"linear-gradient(90deg,#4a3930,#9b734d,#d5bd75)",ecology:"linear-gradient(90deg,#4b3b2d,#9f9a4d,#2c8b4e)",people:"linear-gradient(90deg,#3f3931,#c98b37,#f4d577)"};
   $("legendRampCaption").hidden=state.layer!=="precipitation"&&state.layer!=="productivity";
   $("legendSecondary").hidden=state.layer!=="precipitation";
-  if(state.layer==="continentality"){
+  $("climateQuarterControl").hidden=!definition.quarterly;
+  $("legendRamp").hidden=$("legendScale").hidden=state.layer==="seasonal_winds";
+  if(state.layer==="ocean_currents"){
+    $("legendMin").textContent="0 m/s";
+    $("legendMedian").textContent="Longer arrows show faster flow";
+    $("legendMax").textContent=`${currentSpeedLimit()} m/s`;
+    $("legendRamp").style.background=paletteLegendGradient(currentSpeedPalette);
+  }else if(state.layer==="ocean_heat"&&stats){
+    const maxAbs=Math.max(Math.abs(stats.min),Math.abs(stats.max));
+    $("legendMin").textContent=formatFieldValue(field,-maxAbs,definition.unit);
+    $("legendMedian").textContent="0 °C";
+    $("legendMax").textContent=formatFieldValue(field,maxAbs,definition.unit);
+    $("legendRamp").style.background=paletteLegendGradient([-maxAbs,0,maxAbs].map(v=>oceanHeatColor(v,maxAbs)));
+  }else if(state.layer==="coastal_upwelling"){
+    $("legendMin").textContent="0 · none";
+    $("legendMedian").textContent="0.5";
+    $("legendMax").textContent="1 · strongest";
+    $("legendRamp").style.background=paletteLegendGradient(upwellingPalette);
+  }else if(state.layer==="continentality"){
     const limit=state.world.config.climate.continentality_distance_km, count=Math.ceil(limit/120)+1;
     $("legendSelected").textContent=state.selectedIndex===null?"Select a cell":activeLayerValue(state.selectedIndex);
     $("legendMin").textContent="<120 km";
@@ -1723,9 +1670,14 @@ function oceanDistanceBand(c) {
 function renderTemperatureExplanation(c,node,value) {
   const config=state.world.config.climate, ocean=modelOceanCell(c);
   const oceanMinimum=rule("climate.ocean_minimum_moderation"), landWeight=config.ocean_moderation_strength*(1-c.continentality), weight=ocean?Math.max(landWeight,oceanMinimum):landWeight;
-  const effect=c.temperature_ocean_effect_c, direction=Math.abs(effect)<0.05?"leaves the baseline effectively unchanged":effect>0?"warms this place":"cools this place";
+  const currentEffect = c.ocean_current_temperature_effect_c;
+  const effect = c.temperature_ocean_effect_c - (currentEffect ?? 0);
+  const direction=Math.abs(effect)<0.05?"leaves the baseline effectively unchanged":effect>0?"warms this place":"cools this place";
+  const currentRow = Number.isFinite(currentEffect)
+    ? `<li><strong>Ocean heat transport</strong><em>${signedDegrees(currentEffect)}</em><span>${ocean ? "Currents and mixing redistribute heat at the sea surface." : "Nearby sea-surface temperature changes influence the coastal air."}</span></li>`
+    : "";
   const story=weight===0?"At or beyond the inland distance limit, the ocean adds no temperature adjustment.":`The ocean ${direction} toward the ${config.ocean_temperature_c.toFixed(1)} °C reference, closing ${(weight*100).toFixed(1)}% of the gap from the latitude baseline.`;
-  $("causesPanel").innerHTML=`<div class="explain-hero"><span>SUMMARY</span><strong>${escapeHtml(value)} annual mean</strong><small>Modelled average across the year, not today's weather.</small></div><div class="explain-block"><h3>WHY HERE</h3><ul class="cause-list"><li><strong>Latitude baseline</strong><em>${c.temperature_latitude_c.toFixed(1)} °C</em><span>Sunlight generally makes places nearer the equator warmer.</span></li><li><strong>Cooling above sea level</strong><em>${signedDegrees(c.temperature_elevation_effect_c)}</em><span>${c.temperature_elevation_effect_c===0?"No elevation cooling applies at or below model sea level.":`Higher ground lowers temperature by ${config.lapse_rate_c_per_km} °C per kilometre above model sea level.`}</span></li><li><strong>Ocean warming or cooling</strong><em>${signedDegrees(effect)}</em><span>${escapeHtml(story)}</span></li></ul></div><details class="explain-block"><summary>Method and continentality</summary><p>Continentality is an inland-distance index: 0 means ocean proximity; 1 means ${config.continentality_distance_km} km from the nearest ocean or farther. Here it is ${c.continentality.toFixed(2)} / 1. It is not a physical percentage or probability.</p><p>Ocean adjustment = (ocean reference − latitude baseline) × weight. Land weight = ${config.ocean_moderation_strength} × (1 − continentality). Ocean cells use at least ${oceanMinimum}. Here the weight is ${weight.toFixed(4)}.</p><p>${escapeHtml(node.approximation)}</p><p>This coarse estimate does not simulate daily weather, ocean currents, or local temperature inversions. Seasonal range is a separate modelled swing around the annual mean, not daily extremes.</p></details><a class="atlas-source" href="../${escapeHtml(node.source.path)}" target="_blank" rel="noopener">${escapeHtml(node.source.path)}:${node.source.start_line} · ${escapeHtml(node.source.symbol)}()</a>`;
+  $("causesPanel").innerHTML=`<div class="explain-hero"><span>SUMMARY</span><strong>${escapeHtml(value)} annual mean</strong><small>Modelled average across the year, not today's weather.</small></div><div class="explain-block"><h3>WHY HERE</h3><ul class="cause-list"><li><strong>Latitude baseline</strong><em>${c.temperature_latitude_c.toFixed(1)} °C</em><span>Sunlight generally makes places nearer the equator warmer.</span></li><li><strong>Cooling above sea level</strong><em>${signedDegrees(c.temperature_elevation_effect_c)}</em><span>${c.temperature_elevation_effect_c===0?"No elevation cooling applies at or below model sea level.":`Higher ground lowers temperature by ${config.lapse_rate_c_per_km} °C per kilometre above model sea level.`}</span></li><li><strong>Ocean moderation</strong><em>${signedDegrees(effect)}</em><span>${escapeHtml(story)}</span></li>${currentRow}</ul></div><details class="explain-block"><summary>Method and continentality</summary><p>Continentality is an inland-distance index: 0 means ocean proximity; 1 means ${config.continentality_distance_km} km from the nearest ocean or farther. Here it is ${c.continentality.toFixed(2)} / 1. It is not a physical percentage or probability.</p><p>Ocean moderation = (ocean reference − latitude baseline) × weight. Land weight = ${config.ocean_moderation_strength} × (1 − continentality). Ocean cells use at least ${oceanMinimum}. Here the weight is ${weight.toFixed(4)}.</p><p>${escapeHtml(node.approximation)}</p><p>This coarse estimate does not simulate daily weather or local temperature inversions. Seasonal range is a separate modelled swing around the annual mean, not daily extremes.</p></details><a class="atlas-source" href="../${escapeHtml(node.source.path)}" target="_blank" rel="noopener">${escapeHtml(node.source.path)}:${node.source.start_line} · ${escapeHtml(node.source.symbol)}()</a>`;
 }
 
 function renderSecondaryRiverExplanation(c,node) {
@@ -1781,6 +1733,8 @@ function renderExplainability() {
     $("causesPanel").innerHTML=`<div class="explain-hero"><span>FLOODPLAINS</span><strong>${area.toFixed(1)} km² of potential floodplain</strong><small>${(cell.geomorphic_floodplain_fraction*100).toFixed(1)}% of this cell. The map shows potential physical extent; exact banks and flood boundaries are unresolved.</small></div><div class="explain-block"><h3>WHY HERE</h3><p>${escapeHtml(node.approximation)}</p></div><div class="explain-block"><h3>SEASONAL FLOODING</h3><p>Annual flooded area-time here: <strong>${cell.floodplain_aquatic_area_equivalent_km2.toFixed(2)} km²-year</strong>. This combines how much land floods with how long it remains flooded. For example, 40 km² flooded for three months contributes 10 km²-year.</p><p>The model divides each season's mean river flow by annual mean flow. Flooding response starts above ${cfg.floodplain_overbank_ratio_start} times mean flow and rises to full response at ${(cfg.floodplain_overbank_ratio_start+cfg.floodplain_overbank_ratio_range).toFixed(1)} times mean flow. Here, the wettest season averages ${cell.high_flow_ratio.toFixed(2)} times mean flow.</p><p>Calculation: cell area × potential floodplain fraction × average seasonal flooding response. The response is a modeled area-and-duration weight, not a measured number of flooded days. Seasonal averages miss brief flood peaks.</p></div><div class="explain-block"><h3>WHAT IT AFFECTS</h3><p>Potential extent influences river-deposited soil properties. Annual flooded area-time contributes floodplain fishing resources and seasonal wet-ground exposure in agriculture. These calculations continue even without a separate inundation map layer.</p></div>`;
   } else if(state.layer==="precipitation"&&node){
     renderPrecipitationExplanation(cell,node,value,percentile);
+  } else if(definition.method){
+    $("causesPanel").innerHTML=`<div class="explain-hero"><span>${escapeHtml(definition.label)}</span><strong>${escapeHtml(value)}</strong></div><div class="explain-block"><h3>MODEL RULE</h3><p>${escapeHtml(definition.method)}</p></div>`;
   } else if(node){
     const incoming=state.world.model_atlas.relations.filter(relation=>relation.target===node.id);
     const causes=incoming.map(relation=>{const source=atlasNodeById(relation.source);return `<li><strong>${escapeHtml(source.label)}</strong><em>${escapeHtml(atlasValue(source)??"derived")}</em><span>${escapeHtml(relation.description)}</span></li>`;}).join("");
@@ -1816,13 +1770,19 @@ function filterLayers() {
 
 function layerFieldAvailable(button) {
   const field=button.dataset.resourceId?`resource_potential_${button.dataset.resourceId}`:button.dataset.layer==="resource"?`resource_potential_${state.resourceId}`:layerDefinitions[button.dataset.layer]?.field;
-  return !field||state.world.cell_columns[field]?.length===state.world.grid_width*state.world.grid_height;
+  if(!field)return true;
+  const required=layerDefinitions[button.dataset.layer]?.requires||[];
+  return [field,...required].every(name=>
+    state.world.cell_columns[name]?.length===state.world.grid_width*state.world.grid_height);
 }
 
 function syncLayerAvailability() {
   document.querySelectorAll(".layer").forEach(button=>{
     button.disabled=!layerFieldAvailable(button);
-    button.title=button.disabled?"This layer is absent from the loaded world export. Regenerate the world.":"";
+    const feature={ocean_currents:"ocean-currents",ocean_heat:"ocean-currents",seasonal_winds:"seasonal-winds",coastal_upwelling:"seasonal-winds"}[button.dataset.layer];
+    button.title=!button.disabled?"":feature
+      ? `Regenerate the world with --${feature} to use this layer.`
+      : "This layer is absent from the loaded world export. Regenerate the world.";
   });
   const missing=["ecology_lithothermes_range","ecology_lithothermes_presence","resource_potential_abandoned_tower_aggregate"].some(field=>!state.world.cell_columns[field]);
   $("ecologyDataStatus").hidden=!missing;
@@ -1935,17 +1895,17 @@ function renderAtlas() {
   if(state.atlasSubsystem==="all")renderAtlasOverview(graph);else renderAtlasSubsystem(graph);
 }
 
-function setWorkspaceView(view, ledgerMode) {
-  state.view=view;const atlas=view==="atlas",capacity=view==="capacity",settlement=view==="settlement",ledger=view==="production";
-  if((capacity||settlement||ledger)&&state.selectedRiverSegmentId!==null){clearRiverSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
-  if((capacity||settlement||ledger)&&state.selectedConnectionId!==null){clearConnectionSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
+function setWorkspaceView(view, ledgerMode, waterCase) {
+  state.view=view;const atlas=view==="atlas",ledger=view==="production";
+  if(ledger&&state.selectedRiverSegmentId!==null){clearRiverSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
+  if(ledger&&state.selectedConnectionId!==null){clearConnectionSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}
   if(atlas){const node=selectedAtlasNode();if(node){state.atlasSubsystem=node.subsystem;state.atlasNode=node.id;}}
-  document.body.classList.toggle("atlas-mode",atlas);document.body.classList.toggle("capacity-mode",capacity);document.body.classList.toggle("settlement-mode",settlement);$("atlasPanel").hidden=!atlas;$("capacityPanel").hidden=!capacity;$("settlementPanel").hidden=!settlement;
-  $("showMapView").classList.toggle("active",view==="map");$("showAtlasView").classList.toggle("active",atlas);$("showCapacityView").classList.toggle("active",capacity);$("showSettlementView").classList.toggle("active",settlement);$("resetView").hidden=view!=="map";
+  document.body.classList.toggle("atlas-mode",atlas);$("atlasPanel").hidden=!atlas;
+  $("showMapView").classList.toggle("active",view==="map");$("showAtlasView").classList.toggle("active",atlas);$("resetView").hidden=view!=="map";
   document.body.classList.toggle("ledger-mode",ledger);
   $("productionLedgerPanel").hidden=!ledger;
   $("showProductionLedger").classList.toggle("active",ledger);
-  if(atlas)renderAtlas();else if(capacity)renderCapacity();else if(settlement)renderSettlement();else if(ledger)ProductionLedgerView.render(state.world,materializeCell(state.selectedIndex),ledgerMode);else draw();
+  if(atlas)renderAtlas();else if(ledger)ProductionLedgerView.render(state.world,materializeCell(state.selectedIndex),ledgerMode,waterCase);else draw();
   requestAnimationFrame(resize);
 }
 
@@ -2016,6 +1976,13 @@ function updateResourceLegend(){
 }
 document.querySelectorAll(".layer").forEach(btn=>btn.addEventListener("click",()=>{if(!state.world||!layerFieldAvailable(btn))return;document.querySelector(".layer.active")?.classList.remove("active");btn.classList.add("active");if(btn.dataset.resourceId){state.resourceId=btn.dataset.resourceId;$("resourceSelector").value=state.resourceId;Object.keys(rasters).forEach(key=>delete rasters[key]);statisticsCache.clear();}state.layer=btn.dataset.layer;if(state.layer!=="hydrology"&&state.selectedRiverSegmentId!==null)clearRiverSelection(true);updateRiverInteractionState();updateFoodYieldLegend();updateResourceLegend();updateMapLegend();renderExplainability();draw();if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}));
 $("resourceSelector").addEventListener("change",event=>{state.resourceId=event.target.value;Object.keys(rasters).forEach(key=>delete rasters[key]);statisticsCache.clear();syncLayerAvailability();$("resourceLayer").click();});
+$("climateQuarter").addEventListener("change",event=>{
+  state.climateQuarter=Number(event.target.value);
+  delete rasters.coastal_upwelling;
+  updateMapLegend();
+  renderExplainability();
+  draw();
+});
 ["showCoastline","showBoundaries","showBoundaryTypes","showGrid","showWinds","showRivers","showLakes","showPlaceNames","showPotentialConnections","showCandidateCentres","showDevelopedLinks","showOccupiedSettlements"].forEach(id=>$(id).addEventListener("change",()=>{if(id==="showRivers"&&!$(id).checked&&state.selectedRiverSegmentId!==null){clearRiverSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}if(id==="showPotentialConnections"&&!$(id).checked&&!$("showDevelopedLinks").checked&&state.selectedConnectionId!==null){clearConnectionSelection(true);if(state.selectedIndex!==null)inspectCell(state.selectedIndex);}if(id==="showPlaceNames"&&!$(id).checked){state.hoveredGeographicFeatureId=null;canvas.classList.remove("name-target");}updateRiverInteractionState();draw();}));
 $("featureNames").addEventListener("mouseover",event=>{const button=event.target.closest("[data-feature-id]");if(!button||state.hoveredGeographicFeatureId===button.dataset.featureId)return;state.hoveredGeographicFeatureId=button.dataset.featureId;draw();});
 $("featureNames").addEventListener("mouseout",event=>{const button=event.target.closest("[data-feature-id]");if(!button||button.contains(event.relatedTarget)||state.hoveredGeographicFeatureId!==button.dataset.featureId)return;state.hoveredGeographicFeatureId=null;draw();});
@@ -2040,24 +2007,11 @@ $("clearSailingRoute").addEventListener("click",clearSailingRoute);
 $("clearMeasurement").addEventListener("click",()=>clearMeasurement(false));
 $("showMapView").addEventListener("click",()=>setWorkspaceView("map"));
 $("showAtlasView").addEventListener("click",()=>setWorkspaceView("atlas"));
-$("showCapacityView").addEventListener("click",()=>setWorkspaceView("capacity"));
-$("showSettlementView").addEventListener("click",()=>setWorkspaceView("settlement"));
-$("showProductionLedger").addEventListener("click",()=>setWorkspaceView("production"));
-$("openCellLedger").addEventListener("click",()=>setWorkspaceView("production",ProductionMapOverlay.modeId));
-$("openOverlayLedger").addEventListener("click",()=>setWorkspaceView("production",ProductionMapOverlay.modeId));
+$("showProductionLedger").addEventListener("click",()=>setWorkspaceView("production",state.world?.reference_food_support?"reference":"baseline"));
+$("openCellLedger").addEventListener("click",()=>setWorkspaceView("production",state.world?.reference_food_support?"reference":"baseline"));
+$("openOverlayLedger").addEventListener("click",()=>setWorkspaceView("production",ProductionMapOverlay.modeId,ProductionMapOverlay.waterCase));
 $("productionOverlay").addEventListener("change",event=>ProductionMapOverlay.activate(state.world,event.target.value,draw,()=>state.selectedIndex));
 $("ledgerChooseCell").addEventListener("click",()=>setWorkspaceView("map"));
-$("capacityChooseCell").addEventListener("click",()=>setWorkspaceView("map"));
-$("capacitySelectCell").addEventListener("click",()=>setWorkspaceView("map"));
-$("capacitySpecies").addEventListener("change",event=>{state.capacitySpecies=event.target.value;renderCapacity();});
-$("capacityScenario").addEventListener("change",event=>{state.capacityScenario=event.target.value;renderCapacity();});
-$("capacityTechnology").addEventListener("change",event=>{state.capacityTechnology=event.target.value;renderCapacity();});
-$("settlementChooseCell").addEventListener("click",()=>setWorkspaceView("map"));
-$("settlementSelectCell").addEventListener("click",()=>setWorkspaceView("map"));
-$("settlementScenario").addEventListener("change",event=>{state.settlementScenario=event.target.value;renderSettlement();});
-$("settlementTechnology").addEventListener("change",event=>{state.settlementTechnology=event.target.value;renderSettlement();});
-$("settlementEqualMix").addEventListener("click",equalizeSettlementMix);
-$("settlementResetMix").addEventListener("click",resetSettlementMix);
 document.querySelectorAll("[data-inspector-tab]").forEach(button=>button.addEventListener("click",()=>setInspectorTab(button.dataset.inspectorTab)));
 $("layerSearch").addEventListener("input",filterLayers);
 $("layerCategory").addEventListener("change",filterLayers);
@@ -2065,10 +2019,27 @@ $("toggleControls").addEventListener("click",()=>document.body.classList.toggle(
 window.addEventListener("keydown",event=>{if(event.key!=="Escape")return;if(state.measurementActive){event.preventDefault();clearMeasurement(true);}else if(state.selectedGeographicFeatureId){event.preventDefault();state.selectedGeographicFeatureId=null;if(state.selectedIndex!==null)inspectCell(state.selectedIndex);draw();}});
 window.addEventListener("resize",resize);
 fetch("../output/world.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).then(world=>{
-  WorldColumns.expand(world);state.world=world;sailingRouter=SailingRouter.create(world);state.seaLevel=world.sea_level_m;$("productionOverlay").disabled=false;
+  WorldColumns.expand(world);state.world=world;
+  if (!world.reference_food_support) {
+    Object.assign(layerDefinitions.population_support,{label:"Legacy population support",field:"population_support_conservative_people",legend:"Legacy food and habitability proxy · people/cell"});
+    document.querySelector('[data-layer="population_support"]').textContent = "Legacy population support";
+  }
+  sailingRouter=SailingRouter.create(world);state.seaLevel=world.sea_level_m;ProductionMapOverlay.populate();
   $("worldMeta").textContent=`SEED ${world.seed} · ${world.grid_width}×${world.grid_height} CELLS · ${world.cell_width_km} KM RESOLUTION · ${(world.summary.land_fraction*100).toFixed(1)}% LAND`;
-  populateCapacityControls();populateSettlementControls();populateResourceSelector();syncLayerAvailability();renderNetworkSummary();rebuildRasters();updateMapLegend();updateRiverInteractionState();filterLayers();setInspectorTab("summary");$("loading").hidden=true;resize();
+  populateResourceSelector();syncLayerAvailability();renderNetworkSummary();rebuildRasters();updateMapLegend();updateRiverInteractionState();filterLayers();setInspectorTab("summary");$("loading").hidden=true;resize();
   const params = new URLSearchParams(location.search);
+  const centreId = params.get("settlement");
+  const centre = centreId && (!params.has("seed") || params.get("seed") === String(world.seed))
+    ? candidateById(centreId) : null;
+  if (centre && settlementByCandidateId(centre.id) && developedCentreById(centre.id)) {
+    state.zoom = 3;
+    const {drawW,drawH} = transform();
+    const fractionX = ((centre.x_km / world.width_km - state.seam) % 1 + 1) % 1;
+    state.panX = (0.5 - fractionX) * drawW;
+    state.panY = (0.5 - centre.y_km / world.height_km) * drawH;
+    inspectSettlementSite(centre.id);
+    return;
+  }
   const match = /^(\d+),(\d+)$/.exec(params.get("cell") || "");
   if (match) {
     const x = Number(match[1]), y = Number(match[2]);

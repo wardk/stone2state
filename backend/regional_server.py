@@ -9,6 +9,7 @@ refinement (``docs/regional_refinement.md``): one 1 km tile, a 5 km
 aggregate, and the 1 km window the inspector draws.
 ``/api/tile/mosaic`` serves a selected 125 km, 1 km-resolution layer.
 ``/api/species-editor`` serves the local species catalogue editor.
+``/api/food/tile`` evaluates a selected tile's reference or named food scenario.
 """
 from __future__ import annotations
 
@@ -17,16 +18,19 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address
 import json
 from pathlib import Path
+from subprocess import TimeoutExpired
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
 from .parent_export import parent_fingerprint, parent_from_export
+from .food_service import FOOD_INPUTS_FILENAME, evaluate_tile_food, read_food_inputs
 from .refinement_overview import build_refinement_overview
 from .tile_views import TileSource
 
 OVERVIEW_PATH = "/api/refinement/overview"
 TILE_PATHS = ("/api/tile", "/api/tile/region", "/api/tile/local", "/api/tile/mosaic")
 EDITOR_PATH = "/api/species-editor"
+FOOD_PATH = "/api/food/tile"
 
 
 class RegionalHandler(SimpleHTTPRequestHandler):
@@ -40,6 +44,35 @@ class RegionalHandler(SimpleHTTPRequestHandler):
     world_path = Path("output/world.json")
     regional_parent_path = Path("output/regional_parent.json")
     editor_store = None
+    food_inputs = None
+    food_inputs_revision = None
+
+    def handle_food(self, query_string):
+        try:
+            query = parse_qs(query_string, strict_parsing=True)
+            handler = type(self)
+            path = handler.world_path.with_name(FOOD_INPUTS_FILENAME)
+            if not path.exists():
+                return self.editor_response(404, {"error": "Regenerate the world export to serve food traces."})
+            revision = (path.stat().st_mtime_ns, handler.world_path.stat().st_mtime_ns)
+            with handler.lock:
+                if handler.food_inputs_revision != revision:
+                    handler.food_inputs = read_food_inputs(path)
+                    handler.food_inputs_revision = revision
+                world = handler.food_inputs
+            export_id = world["reference_food_support"]["export_id"]
+            if int(query["seed"][0]) != world["seed"] or query.get("export", [None])[0] != export_id:
+                return self.editor_response(409, {"error": "The selected world differs from the server food export."})
+            result = evaluate_tile_food(
+                world, int(query["x"][0]), int(query["y"][0]), query.get("mode", ["reference"])[0],
+                query.get("water", ["conservative"])[0], float(query.get("hectares", ["0"])[0]),
+                query.get("rotation", ["0"])[0] == "1", query.get("unavailable", []),
+            )
+            return self.editor_response(200, result)
+        except (OSError, RuntimeError, TimeoutExpired):
+            return self.editor_response(503, {"error": "Server production evaluation is unavailable."})
+        except (KeyError, ValueError, TypeError) as error:
+            return self.editor_response(400, {"error": str(error)})
 
     def is_local_editor_request(self):
         port = self.server.server_port
@@ -99,6 +132,8 @@ class RegionalHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
+        if url.path == FOOD_PATH:
+            return self.handle_food(url.query)
         if url.path == EDITOR_PATH:
             return self.handle_editor()
         if url.path not in (*TILE_PATHS, OVERVIEW_PATH):

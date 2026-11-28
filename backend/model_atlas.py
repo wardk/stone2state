@@ -196,15 +196,15 @@ NODES = (
     _node("climate.continentality", "climate", "Inland-distance index (continentality)", "field", "index", "continentality",
           "Ocean proximity warms cold latitude baselines and cools warm ones toward an ocean reference. Higher continentality means less ocean adjustment on land.",
           "Continentality = nearest-ocean distance / configured distance scale, capped at 1: zero means ocean proximity; 1 means the distance scale or farther. This is an index, not a physical percentage or probability. Land weight = ocean_moderation_strength × (1 − continentality); ocean cells use at least 0.36. Ocean adjustment = (ocean_temperature_c − latitude baseline) × weight.",
-          ("No ocean currents",), CLIMATE),
+          ("Distance-based moderation",), CLIMATE),
     _node("climate.elevation", "climate", "Elevation cooling", "field", "°C", "temperature_elevation_effect_c",
           "Air commonly cools as it rises and expands.",
           "A constant lapse rate is applied above sea level.",
           ("No inversions", "One lapse rate everywhere"), CLIMATE),
     _node("climate.temperature", "climate", "Annual temperature", "field", "°C", "annual_temperature_c",
           "Local temperature reflects solar latitude, altitude, and maritime influence.",
-          "Annual mean = latitude baseline + elevation cooling + ocean adjustment. The ocean closes a distance-weighted fraction of the gap from the latitude baseline (before elevation cooling) to the configured ocean reference temperature.",
-          ("Coarse model estimate, not observed weather or daily extremes", "No ocean currents or local temperature inversions"), CLIMATE),
+          "Annual mean = latitude baseline + elevation cooling + ocean adjustment. Ocean moderation closes a distance-weighted fraction of the gap to the ocean reference temperature. When enabled, ocean heat transport adds sea-surface and coastal temperature changes.",
+          ("Coarse model estimate, not observed weather or daily extremes", "No local temperature inversions"), CLIMATE),
     _node("climate.winds", "climate", "Prevailing winds", "field", "unit vector", "wind_x",
           "Planetary circulation creates broad easterly and westerly wind belts.",
           "Smooth latitude bands plus seeded variation produce a normalized wind field.",
@@ -344,6 +344,10 @@ NODES = (
           "Parent material strongly influences the balance of sand, silt, and clay.",
           "Lithology lookup values are modified for transported and volcanic materials.",
           ("No particle-size evolution after formation",), SOIL),
+    _node("soil.clay_fraction", "surface_and_soil", "Clay fraction", "field", "fraction", "clay_fraction",
+          "Clay-rich soil changes wet-ground habitat and provides material for pottery.",
+          "The soil model estimates clay as one share of the sand, silt, and clay mixture.",
+          ("Bulk tile average",), SOIL),
     _node("soil.coarse_fragments", "surface_and_soil", "Coarse fragments", "field", "fraction", "coarse_fragment_fraction",
           "Rock fragments reduce the volume of fine soil available to store water.",
           "Slope, seasonal freeze-thaw, and exposed bedrock raise the fragment proxy. Alluvial and lake material reduce it; floodplain extent reduces only its proportional share. Ocean values are the no-soil sentinel zero.",
@@ -510,11 +514,16 @@ NODES = (
           "Dense and dispersed populations require dependable potable water; coastal salt water alone is insufficient.",
           "Routed source access and local-runoff access are combined as a bounded probabilistic union, preserving both mechanisms without double counting or a hard maximum.",
           ("Water quality and disease are omitted", "No wells, springs, reservoirs, or aqueducts", "A district average is not a surveyed town supply"), FRESHWATER_ACCESS),
-    _node("population_geography.population_support", "population_geography", "Conservative population support", "field", "people/district",
-          "population_support_conservative_people",
-          "A resource district can support dispersed people only where food, water, climate, terrain, and seasonal conditions are jointly adequate.",
-          "Diversified terrestrial and aquatic food equivalents are constrained by freshwater access, thermal habitability, workable terrain, seasonal reliability, and physical hazards.",
-          ("Potential rather than current population", "District support is not urban population", "Disease, institutions, and historical infrastructure are omitted"), POPULATION_SUPPORT),
+    _node("population_geography.population_support", "population_geography", "Local food support", "field", "people/district",
+          "local_food_support_people",
+          "A tile's annual stored food places a ceiling on the reference population it can feed.",
+          "The published rain-fed catalogue supplies eligible crops and livestock. These compete for land, feed, and labour alongside fishing entitlements to feed the most reference humans.",
+          ("Reference production scenario", "Settlement suitability and reachability are evaluated separately"), POPULATION_SUPPORT),
+    _node("population_geography.settlement_suitability", "population_geography", "Settlement suitability", "field", "index",
+          "settlement_suitability",
+          "Freshwater, terrain, climate, and hazards influence where people can settle.",
+          "Freshwater access, thermal habitability, workable terrain, seasonal reliability, and physical hazards are combined for candidate selection.",
+          ("Disease, institutions, and historical infrastructure are omitted",), POPULATION_SUPPORT),
 )
 
 # The atlas describes the default configuration; configurable weights show their defaults.
@@ -606,6 +615,11 @@ NODES += (
           "Fish and shellfish from lakes, rivers, floodplains, estuaries, and coasts feed the people who can reach them.",
           "Each water body's sustainable catch is shared among the land cells with access to it, so the total is conserved; an edible fraction converts catch to food.",
           ("No fishing effort, gear, or seasonality of runs", "Access is a coarse cell-level entitlement"), RESOURCE_POTENTIAL),
+    _node("resource_potential.fishing_entitlements", "resource_potential", "Fishing entitlements", "field", "kg/year",
+          None,
+          "Accessible land cells share each fishery's annual sustainable catch.",
+          "Divide catch by access weights and preserve annual entitlements by water type for production accounting.",
+          ("Seasonal effort and fish stock dynamics are omitted",), RESOURCE_POTENTIAL),
 )
 
 NODES += (
@@ -864,7 +878,19 @@ RELATIONS = (
     _rel("hydrology.perenniality", "population_geography.local_runoff_water", "modulates", "Low-season hydrologic reliability discounts highly seasonal runoff."),
     _rel("population_geography.routed_freshwater", "population_geography.freshwater_access", "aggregates", "Distance-decayed river and lake access contributes to total freshwater access."),
     _rel("population_geography.local_runoff_water", "population_geography.freshwater_access", "aggregates", "Locally available runoff contributes without replacing routed source access."),
-    _rel("population_geography.freshwater_access", "population_geography.population_support", "limits", "Insufficient dependable freshwater proportionally constrains supported population."),
+    _rel("population_geography.freshwater_access", "population_geography.settlement_suitability", "limits", "Insufficient dependable freshwater reduces settlement suitability."),
+    _rel("agriculture.land_capability", "population_geography.population_support", "bounds", "Each land pool caps the total area shared by its eligible production uses."),
+    _rel("agriculture.shore_dry_area", "population_geography.population_support", "bounds", "Dry area bounds the available land pools and woodland feed."),
+    _rel("climate.precipitation", "population_geography.population_support", "limits", "Rainfall screens catalogue crops and stock."),
+    _rel("climate.seasonal_temperature_amplitude", "population_geography.population_support", "limits", "Seasonal temperature range screens catalogue habitats."),
+    _rel("elevation.final", "population_geography.population_support", "limits", "Elevation screens catalogue habitats."),
+    _rel("soil.nutrients", "population_geography.population_support", "limits", "Soil fertility affects catalogue crop yields."),
+    _rel("soil.salinity", "population_geography.population_support", "limits", "Salinity limits crop yield and wetland stock access."),
+    _rel("soil.clay_fraction", "population_geography.population_support", "limits", "Some rain-fed crops require seasonally wet clay ground."),
+    _rel("hydrology.floodplain_extent", "population_geography.population_support", "limits", "Floodplain habitat screens catalogue uses that require river or estuary land."),
+    _rel("hydrology.rivers", "population_geography.population_support", "limits", "A mapped river can meet a catalogue habitat requirement."),
+    _rel("vegetation.moisture", "population_geography.population_support", "limits", "Moisture affects catalogue crop yields."),
+    _rel("vegetation.growing_season", "population_geography.population_support", "limits", "Season length affects catalogue crop yields."),
     *(
         _rel(f"agriculture.{category}", "population_geography.population_support", "aggregates",
              f"{label} potential contributes to the diversified reference food portfolio.")
@@ -873,9 +899,10 @@ RELATIONS = (
             ("fruit", "Fruit"), ("managed_leafy_browse_forage", "Browse and forage"),
         )
     ),
-    _rel("climate.temperature", "population_geography.population_support", "modulates", "Thermal habitability modifies the food-supported ceiling."),
-    _rel("geology.slope", "population_geography.population_support", "decreases", "Steeper terrain reduces workable-area and concentration potential."),
-    _rel("soil.waterlogging", "population_geography.population_support", "decreases", "Persistent wet ground contributes to the physical-hazard penalty."),
+    _rel("climate.temperature", "population_geography.settlement_suitability", "modulates", "Thermal habitability modifies settlement suitability."),
+    _rel("geology.slope", "population_geography.settlement_suitability", "decreases", "Steeper terrain reduces workable terrain."),
+    _rel("soil.waterlogging", "population_geography.settlement_suitability", "decreases", "Persistent wet ground contributes to the physical-hazard penalty."),
+    _rel("population_geography.settlement_suitability", "population_geography.candidates", "modulates", "Suitability helps rank potential settlement sites."),
 )
 
 RELATIONS += (
@@ -891,9 +918,11 @@ RELATIONS += (
     _rel("hydrology.major_channel", "resource_potential.fishery", "input", "River fishing stocks follow the major-channel network."),
     _rel("hydrology.major_channel_width", "resource_potential.fishery", "increases", "Wider major reaches hold more fishable water area."),
     _rel("hydrology.major_channel", "resource_potential.aquatic_food_catch", "input", "River catch follows the major-channel network."),
-    _rel("resource_potential.aquatic_food_catch", "population_geography.population_support", "aggregates",
-         "Conserved edible catch adds aquatic food equivalents to the terrestrial portfolio."),
-    _rel("resource_potential.fuelwood", "population_geography.population_support", "modulates",
+    _rel("resource_potential.fishing_entitlements", "population_geography.population_support", "aggregates",
+         "Entitled catch enters the diet after technology and post-harvest accounting."),
+    _rel("resource_potential.aquatic_food_catch", "population_geography.population_support", "input",
+         "Edible catch is retained for comparison against the previous food-equivalent proxy."),
+    _rel("resource_potential.fuelwood", "population_geography.candidates", "modulates",
          "Fuelwood availability limits where population can concentrate."),
     _rel("population_geography.candidates", "network_development.clusters", "input", "Canonical candidate IDs bound cluster membership."),
     _rel("population_geography.connections", "network_development.clusters", "gates", "Canonical potential links gate local joins."),
@@ -909,7 +938,7 @@ RELATIONS += (
     _rel("population_geography.candidates", "settlement_snapshot.settlements", "input", "Canonical candidate IDs and positions bound settlement sites."),
     _rel("population_geography.connections", "settlement_snapshot.settlements", "input", "Canonical connections provide service-link references."),
     _rel("population_geography.entitlements", "settlement_snapshot.settlements", "limits", "Conserved source shares bound accessible settlement population."),
-    _rel("population_geography.population_support", "settlement_snapshot.settlements", "limits", "Conservative support sets the reference-person budget."),
+    _rel("population_geography.population_support", "settlement_snapshot.settlements", "limits", "Reference food support sets the budget for the configured occupancy fraction."),
     _rel("network_development.centres", "settlement_snapshot.settlements", "modulates", "Continuous strength helps rank candidate sites without an intermediate selection gate."),
 )
 
@@ -1123,6 +1152,7 @@ NODE_FIELD_REFS: dict[str, str | None] = {
     "population_geography.connections": "population_geography.connections",
     "population_geography.entitlements": "population_geography.entitlements",
     "population_geography.population_support": "population_geography.support",
+    "population_geography.settlement_suitability": "population_geography.support",
     "resource_potential.network_opportunities": "resource_potential.by_resource",
     "network_development.clusters": "network_development.clusters",
     "network_development.exchange": "network_development.exchanges",
@@ -1155,6 +1185,7 @@ NODE_FIELD_REFS: dict[str, str | None] = {
     # Resource opportunities are stored per resource id.
     **{f"resource_potential.{definition.id}": "resource_potential.by_resource" for definition in DEFAULT_RESOURCE_DEFINITIONS},
     "resource_potential.aquatic_food_catch": "resource_potential.aquatic_edible_food_kg_year",
+    "resource_potential.fishing_entitlements": "resource_potential.fishing_entitlement_kg_year",
 }
 
 OMITTED_RELATION_IDS = frozenset(
@@ -1220,7 +1251,7 @@ RELATIONS += tuple(
         ("climate.seasonal_rain", "hydrology.runoff", "Seasonal rainfall drives seasonal runoff."),
         ("climate.seasonal_rain", "soil.water_capacity", "Seasonal rainfall enters the soil water balance."),
         ("climate.seasonal_rain", "vegetation.moisture", "Seasonal rainfall constrains plant moisture."),
-        ("climate.seasonal_rain", "population_geography.population_support", "Seasonal rainfall enters support estimates."),
+        ("climate.seasonal_rain", "population_geography.settlement_suitability", "Seasonal rainfall enters reliability estimates."),
         ("climate.seasonal_rain", "ecology.giganticus_presence", "The driest season limits hydration opportunity."),
         ("climate.moisture", "ecology.giganticus_presence", "Moisture carried in the atmosphere contributes to hydration opportunity."),
         ("climate.continentality", "ecology.giganticus_presence", "Maritime influence contributes to suitable moist settings."),

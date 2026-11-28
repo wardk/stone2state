@@ -117,7 +117,7 @@ def generate_settlement_snapshot(config: SettlementSnapshotConfig, topology, geo
     available_total = sum(item.available_quantity for item in entitled)
     source_total = float(np.sum(geography.support.conservative_support_people))
     if not isclose(available_total, source_total, rel_tol=1e-7, abs_tol=1e-3):
-        raise ValueError("source entitlements must reconcile with conservative support")
+        raise ValueError("source entitlements must reconcile with local food support")
     # Each entitlement is a source-cell total. Shares only govern which centre
     # can receive its settled fraction; the remainder stays at its source.
     accessible = {item.id: 0.0 for item in candidates}

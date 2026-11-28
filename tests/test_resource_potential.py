@@ -93,8 +93,8 @@ class ResourcePotentialTests(unittest.TestCase):
         np.testing.assert_allclose(self.world.resource_potential.aquatic_edible_food_kg_year, total * 0.78)
 
     def test_resource_attraction_pulls_candidate_centres(self):
-        # Keep this selection-sensitive fixture's original geography. Curvature
-        # can leave the same centres optimal under both attraction settings.
+        # Keep the fixture's original geography and use a salt weight strong
+        # enough to move a centre under the current food support model.
         config = replace(self.config, landscape_foundation=replace(
             self.config.landscape_foundation, tectonics=replace(
                 self.config.landscape_foundation.tectonics, plate_warp_strength=0)))
@@ -103,7 +103,7 @@ class ResourcePotentialTests(unittest.TestCase):
         salt = baseline.resource_potential.by_resource["salt"]
         pulled = generate_world(config=replace(
             config,
-            population_geography=replace(config.population_geography, resource_attraction_weights={"salt": 6.0}),
+            population_geography=replace(config.population_geography, resource_attraction_weights={"salt": 12.0}),
         ))
         np.testing.assert_array_equal(
             baseline.population_geography.support.conservative_support_people,

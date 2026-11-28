@@ -1,0 +1,59 @@
+format_version: 1
+id: large_coastal_port
+name: Large coastal port
+description: >
+  A port concentrates ordinary and seasonal oily catches at landing and preservation sites.
+  It draws staples from farms in its hinterland and buys concentrated cooking fats
+  from trading partners, alongside the fish it lands.
+reference_population: 10000
+diet_profile: reference_human
+basis: >
+  Illustrative annual-average food budget. The central portions form one diet.
+  The low and high portions are sensitivities for individual foods. The reference population
+  is a common comparison base, and the budget can also be scaled to the port's own population.
+food_sources:
+  - food: dry_grain
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 410, central: 480, high: 550}
+    nutrition_per_kg: {energy_kcal: 3450, protein_g: 110, fat_g: 45, fibre_g: 80}
+    basis: Grain collected from farms in the port's connected hinterland.
+  - food: dry_pulses
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 40, central: 70, high: 100}
+    nutrition_per_kg: {energy_kcal: 3400, protein_g: 220, fat_g: 80, fibre_g: 150}
+  - food: roots_and_tubers
+    source: local
+    stored_edible_g_per_person_per_day: {low: 80, central: 180, high: 260}
+    nutrition_per_kg: {energy_kcal: 800, protein_g: 15, fat_g: 3, fibre_g: 25}
+  - food: mixed_fish
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 20, central: 50, high: 90}
+    nutrition_per_kg: {energy_kcal: 1500, protein_g: 200, fat_g: 70, fibre_g: 0}
+    basis: Generic edible fish equivalent available to residents after losses and sales.
+  - food: oily_fish
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 0, central: 30, high: 65}
+    nutrition_per_kg: {energy_kcal: 2050, protein_g: 186, fat_g: 140, fibre_g: 0}
+    basis: Mackerel-like composition used to test a distinct seasonal catch.
+  - food: edible_oil
+    source: trade
+    stored_edible_g_per_person_per_day: {low: 3, central: 10, high: 18}
+    nutrition_per_kg: {energy_kcal: 8840, protein_g: 0, fat_g: 1000, fibre_g: 0}
+    basis: Import assumption to test against supplier surplus and delivered quantities.
+  - food: fruit
+    source: local
+    stored_edible_g_per_person_per_day: {low: 20, central: 50, high: 100}
+    nutrition_per_kg: {energy_kcal: 600, protein_g: 7, fat_g: 4, fibre_g: 20}
+production_checks:
+  - Estimate accessible grounds, seasonal catch and crew labor for each type of fish.
+  - Keep the mixed and oily catch portions within the available catch budgets.
+  - Separate landed weight, edible food retained, exports and sales to dispersed residents.
+  - Compare delivered farm surplus and imported oil with port demand and route capacity.
+counterparts:
+  - {name: Klatono, cell: [123, 318], role: primary}
+  - {name: Eta Longe, cell: [392, 52], role: comparison}
+references:
+  - title: Historical North Atlantic cod and herring landings
+    url: https://onlinelibrary.wiley.com/doi/full/10.1111/faf.12598
+  - title: Atlantic mackerel composition
+    url: https://www.fisheries.noaa.gov/species/atlantic-mackerel/seafood

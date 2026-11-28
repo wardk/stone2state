@@ -21,16 +21,10 @@ KNOWN_ATLAS_GAPS = frozenset({
     ("undeclared_input", "vegetation", "climate.seasonal_temperature_amplitude_c"),
     ("undeclared_input", "surface_and_soil", "climate.seasonal_temperature_amplitude_c"),
     ("undeclared_input", "resource_potential", "bedrock.tectonic_zone_index"),
-    # Elevation now only sets connection relief, which has no atlas node.  The
-    # land-mask relation that used to cover this read moved to hydrology.surface_class.
-    ("undeclared_input", "population_geography", "elevation.elevation_m"),
-    ("undeclared_input", "population_geography", "climate.annual_precipitation_mm"),
-    ("undeclared_input", "population_geography", "food.land_capability_fractions"),
     ("undeclared_input", "population_geography", "hydrology.high_flow_ratio"),
     ("undeclared_input", "population_geography", "hydrology.seasonally_inundated_fraction"),
     ("undeclared_input", "population_geography", "hydrology.watershed_id"),
     ("undeclared_input", "population_geography", "soil.erosion_risk"),
-    ("undeclared_input", "population_geography", "vegetation.growing_season_fraction"),
     ("undeclared_input", "population_geography", "vegetation.tree_cover_fraction"),
     # The stage reads a field that no atlas node describes.  Close by adding a node
     # (or a NODE_FIELD_REFS entry) and a relation.
@@ -56,7 +50,6 @@ KNOWN_ATLAS_GAPS = frozenset({
     ("unmodelled_input", "resource_potential", "hydrology.inundation_duration_fraction"),
     ("unmodelled_input", "resource_potential", "hydrology.low_flow_ratio"),
     ("unmodelled_input", "resource_potential", "hydrology.secondary_river_reaches"),
-    ("unmodelled_input", "resource_potential", "soil.clay_fraction"),
     ("unmodelled_input", "resource_potential", "vegetation.grass_cover_fraction"),
     ("unmodelled_input", "resource_potential", "vegetation.shrub_cover_fraction"),
     ("unmodelled_input", "population_geography", "hydrology.estuary_id"),

@@ -1,6 +1,6 @@
 [world]
 # The same seed and grid always generate the same physical world.
-seed = 280880 #54321
+seed = 65713 #280880 #54321
 # Each grid cell is 25 × 25 km at these dimensions.
 width_km = 16000
 height_km = 10000
@@ -10,8 +10,16 @@ plates = 80
 # Gentle plate curvature; 0 disables warping, maximum 0.25.
 plate_warp_strength = 0.18
 
+[climate.ocean_currents]
+# Adds ocean heat transport to sea and coastal temperatures.
+enabled = false
+
+[climate.seasonal_winds]
+# Exports four seasonal wind directions and a coastal upwelling index.
+enabled = false
+
 [population]
-# Fraction of conservative food support represented as reference people.
+# Fraction of local food support represented as reference people.
 # This sets the overall population budget; it is not a census estimate.
 fraction_of_support = 0.20
 # Early nineteenth-century scenario target for residents of regional urban centres.

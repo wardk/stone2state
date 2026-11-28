@@ -231,6 +231,7 @@ class ResourcePotentialLayer:
     # Physical quantity behind the fishery index: conserved edible catch
     # entitled to each land cell, so later stages need not re-model fishing.
     aquatic_edible_food_kg_year: np.ndarray
+    fishing_entitlement_kg_year: Mapping[str, np.ndarray]
 
 
 def _clip(values: np.ndarray) -> np.ndarray:
@@ -994,6 +995,7 @@ def generate_resource_potentials(
         rc.package_id, rc.version, rc.calibration_status,
         {definition.id: definition for definition in rc.definitions}, fields,
         tuple(formations), RESOURCE_OMISSIONS, total_fish * fishing_edible_fraction,
+        fishing_entitlements,
     )
 
 

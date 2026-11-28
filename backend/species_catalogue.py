@@ -15,17 +15,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 APPROVED = ROOT / "backend/data/species_catalog.yaml"
 RUNTIME = ROOT / "backend/data/species_catalog.json"
+PRODUCTION_MODE_PATH = ROOT / "backend/data/production_modes.yaml"
 GUILDS = ("CANOPY", "GROUND", "CROP_WILD", "AQUATIC", "HERB_SMALL", "HERB_LARGE",
           "PREDATOR", "DECOMPOSER", "ANOMALY")
 DISPERSAL = ("LOCAL", "REGIONAL", "WIDE")
 USES = ("human_food", "animal_feed", "material", "service")
-PRODUCTION_MODES = {
-    "baseline": "Rain-fed baseline",
-    "irrigated_rice_terrace": "Irrigated rice terraces",
-    "andean_bench": "Andean benches",
-    "flood_recession": "Flood-recession cropping",
-    "sluice_managed_fields": "Sluice-managed fields",
-}
 # metric -> (legacy prefix, required bounds, lower/upper limits, viewer coverage)
 METRICS = {
     "mean_air_temperature_c": ("T_avg", ("min", "opt", "max"), (-273.15, None), "Used · °C"),
@@ -58,7 +52,25 @@ TEXT_FIELDS = {"scientific_name", "name_concept", "source_record", "review_note"
 COMMON = {"id", "name", "source_values", "products"} | TEXT_FIELDS
 SPECIES_FIELDS = COMMON | {"runtime", "production_only", "role", "lore", "guild", "habitat", "dependencies",
                            "competition_weight", "domestication_tier", "aquaculture_tier",
-                           "legacy", "dispersal_class"}
+                           "legacy", "dispersal_class", "harvest_operations"}
+HARVEST_ID = re.compile(r"[a-z][a-z0-9_]*")
+CROP_NUTRIENTS = {
+    "energy_kcal_per_edible_kg": (0, 9000), "protein_kg_per_edible_kg": (0, 1),
+    "fat_kg_per_edible_kg": (0, 1), "fibre_kg_per_edible_kg": (0, 1),
+}
+CROP_RECOVERY = {"harvest_to_food_fraction": (0.001, 1), "storage_survival": (0, 1)}
+CROP_FEED_RECOVERY = {"dry_kg_per_kg_harvest": (0.001, 1), "labor_hours_per_dry_kg": (0, None)}
+LIVESTOCK_SYSTEMS = {
+    "woodland_pigs": "Woodland pigs", "grazing_sheep": "Grazing sheep",
+    "wetland_ducks": "Wetland ducks", "upland_dairying": "Upland dairying",
+}
+LIVESTOCK_PARAMETERS = {
+    "woodland_pigs": {"mast_access_fraction": (0, 1), "grain_ration_fraction": (0.001, 0.999), "max_grain_fraction": (0, 1)},
+    "grazing_sheep": {"minimum_slope_deg": (0, 90)},
+    "wetland_ducks": {"max_grain_fraction": (0, 1), "max_feed_kg_per_wet_ha": (0, None), "max_salinity": (0, 1)},
+    "upland_dairying": {"minimum_slope_deg": (0, 90), "annual_forage_dry_kg_per_ewe": (0.001, None),
+                       "milk_kg_per_ewe_year": (0.001, None), "labor_hours_per_ewe_year": (0, None)},
+}
 
 
 Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
@@ -145,7 +157,9 @@ def product_land_capabilities():
 
 
 def runtime_payload(catalogue):
-    payload = {"source": catalogue["source"], "production_modes": PRODUCTION_MODES,
+    registry = production_mode_registry()
+    payload = {"source": catalogue["source"], "production_modes": production_mode_labels(registry),
+               "production_mode_registry": registry,
                "species": [], "production_species": []}
     for record in catalogue["species"]:
         if record.get("runtime"):
@@ -157,6 +171,11 @@ def runtime_payload(catalogue):
 def runtime_bytes(catalogue):
     return json.dumps(runtime_payload(catalogue), ensure_ascii=False, separators=(",", ":"),
                       allow_nan=False).encode("utf-8")
+
+
+def product_modes(product, operations):
+    operation = operations.get(product.get("harvest_operation_id"), {})
+    return operation.get("production_mode_ids", product.get("production_mode_ids", ["baseline"]))
 
 
 def project(record):
@@ -186,7 +205,13 @@ def project(record):
     if "source_record" in record:
         result["Source_Record"] = record["source_record"]
     if "products" in record:
-        result["products"] = record["products"]
+        operations = {item["id"]: item for item in record.get("harvest_operations", [])}
+        result["products"] = [
+            {**product, "production_mode_ids": product_modes(product, operations)}
+            if "harvest_operation_id" in product else product for product in record["products"]
+        ]
+    if "harvest_operations" in record:
+        result["harvest_operations"] = record["harvest_operations"]
     return result
 
 
@@ -318,18 +343,115 @@ class Validator:
                 if "minimum_availability" in target:
                     self.measurement(target["minimum_availability"], ref + ".minimum_availability", True)
 
-    def products(self, value, path):
+    def mode_links(self, value, path, *, crop_only=True):
         seen = set()
+        for i, mode in self.items(value, path, nonempty=True):
+            ref = f"{path}.{i}"
+            self.string(mode, ref, production_mode_labels(crop_only=crop_only))
+            if isinstance(mode, str):
+                if mode in seen:
+                    self.issue(ref, "Duplicate production mode.")
+                seen.add(mode)
+
+    def harvest_operations(self, value, path):
+        operations = {}
+        for i, entry in self.items(value, path):
+            loc = f"{path}.{i}"
+            operation = self.mapping(entry, loc, {"id", "name", "production_mode_ids", "effort_tier", "basis", "livestock"}, ("id", "name"))
+            ident = operation.get("id")
+            self.string(ident, loc + ".id", pattern=HARVEST_ID)
+            self.string(operation.get("name"), loc + ".name")
+            if isinstance(ident, str):
+                if ident in operations:
+                    self.issue(loc + ".id", "Duplicate harvest operation identifier.")
+                operations[ident] = operation
+            if "production_mode_ids" in operation:
+                self.mode_links(operation["production_mode_ids"], loc + ".production_mode_ids",
+                                crop_only="livestock" not in operation)
+            if "effort_tier" in operation:
+                self.number(operation["effort_tier"], loc + ".effort_tier", 1, 4, integer=True)
+            if "basis" in operation or "effort_tier" in operation:
+                self.string(operation.get("basis"), loc + ".basis")
+            if "livestock" in operation:
+                livestock_path = loc + ".livestock"
+                common = {"feed_to_gross_meat_fraction": (0.001, 1), "labor_hours_per_kg_feed": (0, None)}
+                value = self.mapping(operation["livestock"], livestock_path)
+                system = value.get("system")
+                self.string(system, livestock_path + ".system", LIVESTOCK_SYSTEMS)
+                if isinstance(system, str) and system in LIVESTOCK_PARAMETERS:
+                    parameters = LIVESTOCK_PARAMETERS[system]
+                    if system != "upland_dairying":
+                        parameters = common | parameters
+                    optional = {"max_recovered_feed_fraction"} if system in ("woodland_pigs", "wetland_ducks") else set()
+                    self.mapping(value, livestock_path, {"system", *parameters, *optional}, {"system", *parameters})
+                    for key, (low, high) in parameters.items():
+                        self.number(value.get(key), f"{livestock_path}.{key}", low, high)
+                    if optional and "max_recovered_feed_fraction" in value:
+                        self.number(value["max_recovered_feed_fraction"], livestock_path + ".max_recovered_feed_fraction", 0, 0.999)
+                if system == "upland_dairying":
+                    if operation.get("production_mode_ids") != ["upland_dairying"]:
+                        self.issue(loc + ".production_mode_ids", "Link upland dairying to its production mode.")
+                elif "production_mode_ids" in operation:
+                    self.issue(loc + ".production_mode_ids", "Livestock husbandry runs alongside the selected crop mode.")
+        return operations
+
+    def products(self, value, path, operations=None):
+        operations = operations or {}
+        seen = set()
+        modeled_harvests = set()
         for i, entry in self.items(value, path):
             loc = f"{path}.{i}"
             required = ("id", "name", "part", "uses")
             fields = set(required) | {"form", "food_id", "resource_id", "production_system_ids",
-                                      "land_capability_ids", "production_mode_ids", "intercrop_group", "measurements", "source_record"}
+                                      "land_capability_ids", "production_mode_ids", "harvest_operation_id",
+                                      "intercrop_group", "measurements", "source_record", "nutrition", "post_harvest",
+                                      "feed_recovery"}
             product = self.mapping(entry, loc, fields, required)
             for key in ("id", "name", "part", "form", "source_record"):
                 if key in product:
                     self.string(product[key], f"{loc}.{key}")
             ident = product.get("id")
+            uses = product.get("uses")
+            human_food = isinstance(uses, list) and any(isinstance(use, dict) and use.get("kind") == "human_food" for use in uses)
+            operation_id = product.get("harvest_operation_id")
+            operation = operations.get(operation_id, {}) if isinstance(operation_id, str) else {}
+            livestock = "livestock" in operation
+            stock = operation.get("livestock")
+            dairy = isinstance(stock, dict) and stock.get("system") == "upland_dairying"
+            stock_food = "food.dairy" if dairy else "food.terrestrial_meat"
+            human_stock_food = livestock and human_food and product.get("food_id") == stock_food
+            if product.get("food_id") == "food.dairy" and not (dairy and human_stock_food):
+                self.issue(loc + ".harvest_operation_id", "Link stored dairy to an upland dairying operation.")
+            if dairy and human_stock_food:
+                for key in ("nutrition", "post_harvest"):
+                    if key not in product:
+                        self.issue(f"{loc}.{key}", "Supply a product override for stored dairy.")
+            for key, bounds in (("nutrition", CROP_NUTRIENTS), ("post_harvest", CROP_RECOVERY)):
+                if key not in product:
+                    continue
+                ref = f"{loc}.{key}"
+                if not human_food or not (product.get("production_system_ids") or dairy and human_stock_food):
+                    self.issue(ref, "Link a human-food crop or dairy product before setting product overrides.")
+                fields = {"basis", *bounds}
+                parameters = self.mapping(product[key], ref, fields, fields)
+                self.string(parameters.get("basis"), ref + ".basis")
+                for field, (low, high) in bounds.items():
+                    self.number(parameters.get(field), f"{ref}.{field}", low, high)
+            if "feed_recovery" in product:
+                ref = loc + ".feed_recovery"
+                if not human_food or not product.get("production_system_ids"):
+                    self.issue(ref, "Link a human-food crop before setting recoverable feed.")
+                fields = {"name", "basis", *CROP_FEED_RECOVERY}
+                feed = self.mapping(product["feed_recovery"], ref, fields, fields)
+                for key in ("name", "basis"):
+                    self.string(feed.get(key), f"{ref}.{key}")
+                for key, (low, high) in CROP_FEED_RECOVERY.items():
+                    self.number(feed.get(key), f"{ref}.{key}", low, high)
+                recovery = product.get("post_harvest")
+                food_fraction = recovery.get("harvest_to_food_fraction") if isinstance(recovery, dict) else None
+                feed_fraction = feed.get("dry_kg_per_kg_harvest")
+                if type(food_fraction) in (float, int) and type(feed_fraction) in (float, int) and food_fraction + feed_fraction > 1:
+                    self.issue(ref, "Food and feed fractions cannot exceed one gross harvest.")
             if isinstance(ident, str):
                 if ident in seen:
                     self.issue(loc + ".id", "Duplicate product identifier.")
@@ -364,14 +486,18 @@ class Validator:
             if "production_mode_ids" in product:
                 if not product.get("production_system_ids"):
                     self.issue(loc + ".production_mode_ids", "Link a production system to assign modes.")
-                modes = set()
-                for j, mode in self.items(product["production_mode_ids"], loc + ".production_mode_ids", nonempty=True):
-                    ref = f"{loc}.production_mode_ids.{j}"
-                    self.string(mode, ref, PRODUCTION_MODES)
-                    if isinstance(mode, str):
-                        if mode in modes:
-                            self.issue(ref, "Duplicate production mode.")
-                        modes.add(mode)
+                self.mode_links(product["production_mode_ids"], loc + ".production_mode_ids")
+            if "harvest_operation_id" in product:
+                operation = product["harvest_operation_id"]
+                self.string(operation, loc + ".harvest_operation_id", operations)
+                if "production_mode_ids" in product:
+                    self.issue(loc + ".production_mode_ids", "Set modes on the linked harvest operation.")
+                if livestock and (product.get("production_system_ids") or product.get("food_id") and not human_stock_food):
+                    self.issue(loc + ".harvest_operation_id", f"Use {stock_food} for the modeled human-food product, or document a coproduct without a food category.")
+                if isinstance(operation, str) and (product.get("production_system_ids") or human_stock_food):
+                    if operation in modeled_harvests:
+                        self.issue(loc + ".harvest_operation_id", "A shared harvest can currently have one modeled output. Leave coproduct production systems unassigned.")
+                    modeled_harvests.add(operation)
             if "intercrop_group" in product:
                 self.string(product["intercrop_group"], loc + ".intercrop_group", pattern=re.compile(r"[a-z][a-z0-9_]*"))
             for j, use in self.items(product.get("uses"), loc + ".uses", nonempty=True):
@@ -382,7 +508,15 @@ class Validator:
                     if key in use or key == "consumer" and use.get("kind") == "animal_feed":
                         self.string(use.get(key), f"{ref}.{key}")
             for j, measurement in self.items(product.get("measurements", []), loc + ".measurements"):
-                self.measurement(measurement, f"{loc}.measurements.{j}")
+                ref = f"{loc}.measurements.{j}"
+                self.measurement(measurement, ref)
+                if isinstance(measurement, dict) and measurement.get("metric") == "reference_harvest_yield":
+                    if measurement.get("unit") != "kg/ha/year":
+                        self.issue(ref + ".unit", "Reference harvest yield uses kg/ha/year.")
+                    self.number(measurement.get("value"), ref + ".value", positive=True)
+        for ident, operation in operations.items():
+            if "livestock" in operation and ident not in modeled_harvests:
+                self.issue(path, f"Link one human-food product to livestock operation {ident}.")
 
     def record(self, value, path, collection, ids, guilds, runtime_ids):
         record = self.mapping(value, path, SPECIES_FIELDS if collection == "species" else COMMON, ("id", "name"))
@@ -406,8 +540,9 @@ class Validator:
                     self.string(label, f"{loc}.{lang}")
         if "source_values" in record:
             self.mapping(record["source_values"], path + ".source_values")
-        if "products" in record:
-            self.products(record["products"], path + ".products")
+        operations = self.harvest_operations(record.get("harvest_operations", []), path + ".harvest_operations")
+        if "products" in record or operations:
+            self.products(record.get("products", []), path + ".products", operations)
         if "habitat" in record or runtime:
             self.habitat(record.get("habitat"), path + ".habitat", runtime)
         if "guild" in record or runtime:
@@ -436,6 +571,154 @@ class Validator:
                         self.issue(loc, "Use distinct targets other than the species itself.")
                 else:
                     self.string(item, loc)
+
+
+_BENCH_PARAMETERS = {
+    "min_slope_deg": (0, 90), "max_slope_deg": (0, 90), "min_soil_depth_m": (0, None),
+    "area_fraction": (0, 1), "prepared_slope_deg": (0, 90),
+}
+_WATER_SEASON_PARAMETERS = {"water_minimum_temperature_c": (-273.15, None), "water_growing_quarters": (1, 4)}
+_MODE_RULES = {
+    "reference_portfolio": {},
+    "highland_land_treatments": {},
+    "pulse_rotation": {"area_fraction": (0, 1)},
+    "existing_fields": {"area_fraction": (0, 1)},
+    "grazing_dairy": {"forage_dry_matter_fraction": (0.001, 1)},
+    "irrigated_bench": {**_BENCH_PARAMETERS, **_WATER_SEASON_PARAMETERS, "moisture": (0, 1),
+                        "minimum_gravity_head_m": (0, None), "irrigation_demand_l_s_per_ha": (0.001, None),
+                        "conservative_diversion_fraction": (0, 1), "upper_diversion_fraction": (0, 1)},
+    "seasonal_flood_recession": {"max_quarters_after_peak": (1, 3), "max_discharge_fraction_of_peak": (0, 1),
+                                 "default_minimum_temperature_c": (-273.15, None), "days_per_quarter": (1, 92), "moisture": (0, 1)},
+    "controlled_wetland": {**_WATER_SEASON_PARAMETERS, "max_slope_deg": (0, 90), "max_salinity": (0, 1),
+                           "moisture": (0, 1), "conservative_control_fraction": (0, 1), "upper_control_fraction": (0, 1)},
+}
+_TREATMENT_RULES = {
+    "existing_fields": {"area_fraction": (0, 1)},
+    "drained_bench": _BENCH_PARAMETERS,
+    "raised_beds": {"max_slope_deg": (0, 90), "min_soil_depth_m": (0, None), "min_waterlogging": (0, 1),
+                    "max_salinity": (0, 1), "area_fraction": (0, 1), "prepared_slope_deg": (0, 90), "moisture_cap": (0, 1)},
+}
+
+
+def validate_production_modes(registry):
+    validator = Validator()
+    ident = re.compile(r"[a-z][a-z0-9_]*")
+    root = validator.mapping(registry, "registry", {"format_version", "modes"}, ("format_version", "modes"))
+    validator.number(root.get("format_version"), "registry.format_version", 1, 1, integer=True)
+    modes = validator.mapping(root.get("modes"), "modes")
+    baseline = modes.get("baseline")
+    if not isinstance(baseline, dict) or baseline.get("rule") != "reference_portfolio":
+        validator.issue("modes.baseline", "A reference portfolio baseline is required.")
+
+    def parameters(row, path, rule_options):
+        rule = row.get("rule")
+        validator.string(rule, path + ".rule", rule_options)
+        if not isinstance(rule, str) or rule not in rule_options:
+            return
+        bounds = rule_options[rule]
+        values = validator.mapping(row.get("parameters", {}), path + ".parameters", bounds, bounds)
+        for key, (low, high) in bounds.items():
+            if key in values:
+                validator.number(values[key], f"{path}.parameters.{key}", low, high,
+                                 integer=key in {"max_quarters_after_peak", "days_per_quarter", "water_growing_quarters"})
+        low, high = values.get("min_slope_deg"), values.get("max_slope_deg")
+        if type(low) in (int, float) and type(high) in (int, float) and low > high:
+            validator.issue(path + ".parameters", "Minimum slope exceeds maximum slope.")
+        for kind in ("diversion", "control"):
+            low, high = values.get(f"conservative_{kind}_fraction"), values.get(f"upper_{kind}_fraction")
+            if type(low) in (int, float) and type(high) in (int, float) and low > high:
+                validator.issue(path + ".parameters", f"Conservative {kind} fraction exceeds the upper fraction.")
+
+    anchors = set()
+    shared = {"name", "rule", "land_pool", "parameters"}
+    labor_key = "annual_extra_labor_hours_per_ha"
+    for mode_id, value in modes.items():
+        path = f"modes.{mode_id}"
+        validator.string(mode_id, path, pattern=ident)
+        mode = validator.mapping(value, path, shared | {"documentation_anchor", "overlay", "land_treatments", "water_area_label",
+                                                       "pulse_rotation_treatment", labor_key},
+                                 ("name", "rule", "documentation_anchor", "overlay"))
+        validator.string(mode.get("name"), path + ".name")
+        anchor = mode.get("documentation_anchor")
+        validator.string(anchor, path + ".documentation_anchor", pattern=ident)
+        if isinstance(anchor, str):
+            if anchor in anchors:
+                validator.issue(path + ".documentation_anchor", "Duplicate guide anchor.")
+            anchors.add(anchor)
+        parameters(mode, path, _MODE_RULES)
+        if mode.get("rule") in ("pulse_rotation", "existing_fields") and mode.get("land_pool") != "cultivable_fields":
+            validator.issue(path + ".land_pool", "This mode uses existing cultivable fields.")
+        if "pulse_rotation_treatment" in mode and mode.get("rule") != "highland_land_treatments":
+            validator.issue(path + ".pulse_rotation_treatment", "Choose an existing-field treatment on a highland mode.")
+        if mode.get(labor_key) is not None:
+            validator.number(mode[labor_key], f"{path}.{labor_key}", 0)
+        if mode_id == "baseline":
+            continue
+        if mode.get("rule") == "grazing_dairy":
+            if mode_id != "upland_dairying" or mode.get("land_pool") != "marginal_upland":
+                validator.issue(path + ".land_pool", "Upland dairying uses the marginal upland forage pool.")
+            if mode.get("overlay") is not None or "land_treatments" in mode:
+                validator.issue(path, "Dairying runs alongside crop modes and uses the livestock ledger.")
+            continue
+        if mode.get("rule") == "reference_portfolio":
+            validator.issue(path + ".rule", "The reference portfolio rule belongs to the baseline mode.")
+        overlay = validator.mapping(mode.get("overlay"), path + ".overlay", {"rgb", "note"}, ("rgb", "note"))
+        validator.string(overlay.get("note"), path + ".overlay.note")
+        rgb = validator.items(overlay.get("rgb"), path + ".overlay.rgb")
+        if len(rgb) != 3:
+            validator.issue(path + ".overlay.rgb", "Expected three color channels.")
+        for index, channel in rgb:
+            validator.number(channel, f"{path}.overlay.rgb.{index}", 0, 255, integer=True)
+        if mode.get("rule") != "highland_land_treatments":
+            if "land_treatments" in mode:
+                validator.issue(path + ".land_treatments", "Land treatments require the highland land allocation rule.")
+            validator.string(mode.get("land_pool"), path + ".land_pool", product_land_capabilities())
+            if mode.get("rule") in ("irrigated_bench", "controlled_wetland"):
+                validator.string(mode.get("water_area_label"), path + ".water_area_label")
+            continue
+        treatments = validator.mapping(mode.get("land_treatments"), path + ".land_treatments")
+        if "pulse_rotation_treatment" in mode:
+            rotation_id = mode["pulse_rotation_treatment"]
+            validator.string(rotation_id, path + ".pulse_rotation_treatment", treatments)
+            treatment = treatments.get(rotation_id) if isinstance(rotation_id, str) else None
+            if isinstance(treatment, dict) and (treatment.get("rule") != "existing_fields" or treatment.get("land_pool") != "cultivable_fields"):
+                validator.issue(path + ".pulse_rotation_treatment", "Rotation requires existing cultivable fields.")
+        pools = set()
+        if not treatments:
+            validator.issue(path + ".land_treatments", "Supply at least one treatment.")
+        for treatment_id, item in treatments.items():
+            ref = f"{path}.land_treatments.{treatment_id}"
+            validator.string(treatment_id, ref, pattern=ident)
+            treatment = validator.mapping(item, ref, shared | {labor_key}, shared)
+            validator.string(treatment.get("name"), ref + ".name")
+            if treatment.get(labor_key) is not None:
+                validator.number(treatment[labor_key], f"{ref}.{labor_key}", 0)
+            pool = treatment.get("land_pool")
+            validator.string(pool, ref + ".land_pool", product_land_capabilities())
+            if isinstance(pool, str):
+                if pool in pools:
+                    validator.issue(ref + ".land_pool", "Treatments must use distinct source pools.")
+                pools.add(pool)
+            parameters(treatment, ref, _TREATMENT_RULES)
+    return validator.issues
+
+
+@lru_cache(maxsize=1)
+def _load_production_mode_registry(_mtime_ns):
+    registry = load_yaml(PRODUCTION_MODE_PATH.read_text(encoding="utf-8-sig"))
+    issues = validate_production_modes(registry)
+    if issues:
+        raise ValueError("Invalid production mode registry: " + ", ".join(f"{i['path']} {i['message']}" for i in issues))
+    return registry
+
+
+def production_mode_registry():
+    return _load_production_mode_registry(PRODUCTION_MODE_PATH.stat().st_mtime_ns)
+
+
+def production_mode_labels(registry=None, *, crop_only=False):
+    return {mode_id: item["name"] for mode_id, item in (registry or production_mode_registry())["modes"].items()
+            if not crop_only or item["rule"] != "grazing_dairy"}
 
 
 def validate(catalogue):

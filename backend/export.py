@@ -3,9 +3,10 @@ from __future__ import annotations
 from .world import LandscapeFoundationConfig
 
 import argparse
+from hashlib import sha256
 import json
 import os
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from time import perf_counter
 
@@ -21,6 +22,7 @@ from .food_catalog import (
     CALIBRATION_BASIS,
     CALIBRATION_STATUS,
     FOODS,
+    REFERENCE_HUMAN,
     REFERENCE_PORTFOLIOS,
     SCENARIOS,
     SPECIES,
@@ -28,16 +30,20 @@ from .food_catalog import (
 )
 from .fishing import (
     fishing_access_count_arrays,
-    fishing_entitlement_arrays,
 )
+from .food_service import FOOD_INPUTS_FILENAME, food_inputs_export
 from .model_atlas import atlas_to_dict
+from .ocean_currents import OceanCurrentsConfig
+from .reference_food import CONSTRAINTS, MODEL_VERSION
 from .resource_potential import (
     FORMATION_INFLUENCE_CUTOFF, RESOURCE_SIGNALS, formation_influence, formula_text, resource_diagnostics,
     resource_formulas,
 )
 from .stage_contracts import all_rule_parameters
+from .seasonal_winds import SeasonalWindsConfig
+from .settlement import DEFAULT_ANNUAL_LABOR_CAPACITY_HOURS_PER_PERSON
 from .surface_classes import SURFACE_LAND
-from .world import SettlementSnapshotConfig, TectonicsConfig, World, WorldConfig
+from .world import ClimateConfig, SettlementSnapshotConfig, TectonicsConfig, World, WorldConfig
 
 
 FISHING_CONFIG_UNITS = {
@@ -251,9 +257,7 @@ def formation_influence_cells(world: World) -> dict[str, list[list[float]]]:
 def world_to_dict(world: World) -> dict:
     fishing_config = world.config.fishing
     fishing_access = world.fishing_access()
-    fishing_entitlements = fishing_entitlement_arrays(
-        world, fishing_access, fishing_config
-    )
+    fishing_entitlements = world.resource_potential.fishing_entitlement_kg_year
     fishing_access_counts = fishing_access_count_arrays(
         world, fishing_access, fishing_config
     )
@@ -401,6 +405,19 @@ def world_to_dict(world: World) -> dict:
             key: asdict(value) for key, value in TECHNOLOGIES.items()
         },
         "fishing": {**asdict(fishing_config), "units": FISHING_CONFIG_UNITS},
+        "reference_human": asdict(REFERENCE_HUMAN),
+        "reference_labor_hours_per_person": DEFAULT_ANNUAL_LABOR_CAPACITY_HOURS_PER_PERSON,
+    }
+    catalogue_snapshot = population_geography.support.local_food.catalogue_snapshot
+    data["reference_food_support"] = {
+        "version": MODEL_VERSION,
+        "export_id": sha256(json.dumps((data["seed"], data["generator_version"], data["config"], MODEL_VERSION, catalogue_snapshot),
+                                        sort_keys=True).encode()).hexdigest()[:20],
+        "scenario": world.config.population_geography.reference_portfolio_id,
+        "technology": world.config.population_geography.food_technology_id,
+        "diet": REFERENCE_HUMAN.id,
+        "constraints": CONSTRAINTS,
+        **catalogue_snapshot,
     }
     data["summary"] = world.summary()
     land_count = max(1, int(np.count_nonzero(world.hydrology.surface_class_code == SURFACE_LAND)))
@@ -533,6 +550,13 @@ def world_to_dict(world: World) -> dict:
         "population_support_fuel_availability": rounded(population_geography.support.fuel_availability, 4),
         "population_support_complementary_resource_access": rounded(population_geography.support.complementary_resource_access, 4),
         "population_support_conservative_people": rounded(population_geography.support.conservative_support_people, 2),
+        "local_food_support_people": rounded(population_geography.support.local_food.people, 6),
+        "local_food_support_constraints": integers(population_geography.support.local_food.constraint_mask),
+        "local_food_support_stored_kg": rounded(population_geography.support.local_food.stored_kg, 2),
+        "local_food_support_potential_labour_hours": rounded(population_geography.support.local_food.available_labour_hours, 2),
+        "local_food_support_fish_kg": rounded(population_geography.support.local_food.fish_kg, 2),
+        "legacy_population_support_people": rounded(population_geography.support.legacy_support_people, 2),
+        "settlement_suitability": rounded(population_geography.support.settlement_suitability, 4),
         "settlement_dispersed_reference_people": rounded(snapshot.dispersed_population, 2),
         "settlement_estimated_villages": integers(estimated_villages),
         "settlement_estimated_hamlets": integers(estimated_hamlets),
@@ -623,6 +647,22 @@ def world_to_dict(world: World) -> dict:
         "floodplain_fishing_resource_count": integers(fishing_access_counts["floodplain"]),
         "estuary_fishing_resource_count": integers(fishing_access_counts["estuary"]),
     }
+    climate = world.climate
+    columns = data["cell_columns"]
+    if world.config.climate.ocean_currents.enabled:
+        for name in (
+            "ocean_current_u_ms", "ocean_current_v_ms", "ocean_current_speed_ms",
+            "ocean_sst_anomaly_c", "ocean_current_temperature_effect_c",
+            "ocean_gyre_streamfunction",
+        ):
+            columns[name] = rounded(getattr(climate, name).astype(np.float64), 4)
+        columns["ocean_basin_id"] = integers(climate.ocean_basin_id)
+    if world.config.climate.seasonal_winds.enabled:
+        for name in ("seasonal_wind_x", "seasonal_wind_y", "seasonal_upwelling_index"):
+            values = np.moveaxis(getattr(climate, name), 0, -1).reshape(h * w, 4)
+            columns[name] = np.round(values.astype(np.float64), 4).tolist()
+        columns["annual_upwelling_index"] = rounded(climate.annual_upwelling_index.astype(np.float64), 4)
+
     data["cell_columns"]["shore_dry_land_fraction"] = rounded(
         world.food_production_potential.dry_land_fraction, 4)
     for name, values in world.food_production_potential.land_capability_fractions.items():
@@ -798,7 +838,12 @@ def export_world(world: World, path: Path) -> float:
     regional_parent["river_contract"] = data["river_contract"]
     regional_parent["lakes"] = data["lakes"]
     regional_parent["enclosed_basins"] = data["enclosed_basins"]
+    food_inputs = compact_ocean_columns(food_inputs_export(data))
     compact_ocean_columns(data)
+    # Write the derived input before the world export. The server checks their
+    # seed and modification times together when opening a food trace.
+    (path.parent / FOOD_INPUTS_FILENAME).write_text(
+        json.dumps(food_inputs, separators=(",", ":")), encoding="utf-8")
     path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     (path.parent / "regional_parent.json").write_text(
         json.dumps(regional_parent, separators=(",", ":")), encoding="utf-8")
@@ -818,7 +863,7 @@ def parse_world_args(argv: list[str] | None = None) -> argparse.Namespace:
             document = tomllib.load(config_file)
         if "world" not in document or not isinstance(document["world"], dict):
             config_parser.error("config must contain a [world] table")
-        unknown_tables = set(document) - {"world", "population", "settlements"}
+        unknown_tables = set(document) - {"world", "population", "settlements", "climate"}
         if unknown_tables:
             config_parser.error(f"unknown config table(s): {', '.join(sorted(unknown_tables))}")
         settings = document
@@ -847,7 +892,7 @@ def parse_world_args(argv: list[str] | None = None) -> argparse.Namespace:
     }
 
     parser = argparse.ArgumentParser(description="Generate a deterministic cylindrical geology world")
-    parser.add_argument("--config", type=Path, help="TOML file with [world], [population], and [settlements] defaults")
+    parser.add_argument("--config", type=Path, help="TOML file with world, population, settlement, and climate settings")
     for table, table_fields in fields.items():
         section = settings.get(table, {})
         if not isinstance(section, dict):
@@ -865,7 +910,42 @@ def parse_world_args(argv: list[str] | None = None) -> argparse.Namespace:
             default = os.environ.get(env_name, value_type(value))
             parser.add_argument(f"--{name.replace('_', '-')}", type=value_type, default=default)
     parser.add_argument("--output", type=Path, default=Path("output/world.json"))
-    return parser.parse_args(argv)
+    features = {"ocean_currents": OceanCurrentsConfig(), "seasonal_winds": SeasonalWindsConfig()}
+    climate = settings.get("climate", {})
+    if not isinstance(climate, dict):
+        parser.error("[climate] must be a table")
+    unknown = set(climate) - set(features)
+    if unknown:
+        parser.error(f"unknown climate setting(s): {', '.join(sorted(unknown))}")
+    for name, defaults in features.items():
+        table = f"climate.{name}"
+        section = climate.get(name, {})
+        if not isinstance(section, dict):
+            parser.error(f"[{table}] must be a table")
+        parameters = asdict(defaults)
+        for key, value in section.items():
+            if key not in parameters:
+                parser.error(f"unknown [{table}] setting: {key}")
+            expected = type(parameters[key])
+            accepted = (int, float) if expected is float else (expected,)
+            if type(value) not in accepted:
+                parser.error(f"invalid value for {key} in [{table}]: {value!r}")
+        feature = replace(defaults, **section)
+        try:
+            feature.validate()
+        except ValueError as error:
+            parser.error(f"[{table}] {error}")
+        features[name] = feature
+        parser.add_argument(
+            f"--{name.replace('_', '-')}", action=argparse.BooleanOptionalAction,
+            default=feature.enabled, help=f"enable or disable {name.replace('_', ' ')}",
+        )
+    args = parser.parse_args(argv)
+    args.climate = ClimateConfig(
+        ocean_currents=replace(features["ocean_currents"], enabled=args.ocean_currents),
+        seasonal_winds=replace(features["seasonal_winds"], enabled=args.seasonal_winds),
+    )
+    return args
 
 
 def main() -> None:
@@ -873,6 +953,7 @@ def main() -> None:
     config = WorldConfig(
         seed=args.seed, width_km=args.width_km, height_km=args.height_km,
         grid_width=args.grid_width, grid_height=args.grid_height,
+        climate=args.climate,
         landscape_foundation=LandscapeFoundationConfig(tectonics=TectonicsConfig(
             plate_count=args.plates, plate_warp_strength=args.plate_warp_strength)),
         settlement_snapshot=SettlementSnapshotConfig(

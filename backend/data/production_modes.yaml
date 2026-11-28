@@ -1,0 +1,129 @@
+format_version: 1
+modes:
+  baseline:
+    name: Rain-fed baseline
+    rule: reference_portfolio
+    documentation_anchor: baseline
+    overlay: null
+  pulse_rotation:
+    name: Pulse rotation
+    rule: pulse_rotation
+    documentation_anchor: pulse_rotation
+    land_pool: cultivable_fields
+    annual_extra_labor_hours_per_ha: 0
+    parameters:
+      area_fraction: 0.30
+    overlay:
+      rgb: [233, 208, 89]
+      note: Fields with a suitable pulse and a suitable grain or tuber crop for alternate years.
+  irrigated_rice_terrace:
+    name: Irrigated rice terraces
+    rule: irrigated_bench
+    documentation_anchor: irrigated_rice_terrace
+    land_pool: marginal_upland
+    water_area_label: Assumed irrigable hectares
+    parameters:
+      min_slope_deg: 0.5
+      max_slope_deg: 30
+      min_soil_depth_m: 0.5
+      area_fraction: 0.20
+      prepared_slope_deg: 1
+      moisture: 0.95
+      water_minimum_temperature_c: 18
+      water_growing_quarters: 2
+      minimum_gravity_head_m: 10
+      irrigation_demand_l_s_per_ha: 1.5
+      conservative_diversion_fraction: 0.02
+      upper_diversion_fraction: 0.08
+    overlay:
+      rgb: [196, 138, 255]
+      note: Seasonal flow and coarse gravity-delivery screen for benchable upland.
+  andean_bench:
+    name: Andean highland farming
+    rule: highland_land_treatments
+    documentation_anchor: andean_bench
+    pulse_rotation_treatment: fields
+    land_treatments:
+      fields:
+        name: Existing rain-fed fields
+        rule: existing_fields
+        land_pool: cultivable_fields
+        annual_extra_labor_hours_per_ha: 0
+        parameters:
+          area_fraction: 0.58
+      benches:
+        name: Terraced benches
+        rule: drained_bench
+        land_pool: marginal_upland
+        annual_extra_labor_hours_per_ha: null
+        parameters:
+          min_slope_deg: 0.5
+          max_slope_deg: 30
+          min_soil_depth_m: 0.5
+          area_fraction: 0.20
+          prepared_slope_deg: 1
+      raised_beds:
+        name: Drained raised beds
+        rule: raised_beds
+        land_pool: wet_ground
+        annual_extra_labor_hours_per_ha: null
+        parameters:
+          max_slope_deg: 2
+          min_soil_depth_m: 0.4
+          min_waterlogging: 0.10
+          max_salinity: 0.25
+          area_fraction: 0.15
+          prepared_slope_deg: 1
+          moisture_cap: 0.70
+    overlay:
+      rgb: [255, 174, 68]
+      note: Combined planting on existing fields, benches, and drained raised beds with suitable linked crops.
+  flood_recession:
+    name: Flood-recession cropping
+    rule: seasonal_flood_recession
+    documentation_anchor: flood_recession
+    land_pool: wet_ground
+    parameters:
+      max_quarters_after_peak: 2
+      max_discharge_fraction_of_peak: 0.75
+      default_minimum_temperature_c: 15
+      days_per_quarter: 91
+      moisture: 0.55
+    overlay:
+      rgb: [74, 226, 168]
+      note: Wet ground with a post-flood window suitable for at least one linked crop.
+  sluice_managed_fields:
+    name: Sluice-managed fields
+    rule: controlled_wetland
+    documentation_anchor: sluice_managed_fields
+    land_pool: wet_ground
+    water_area_label: Assumed sluice-controlled hectares
+    parameters:
+      max_slope_deg: 2
+      max_salinity: 0.25
+      moisture: 0.95
+      water_minimum_temperature_c: 10
+      water_growing_quarters: 2
+      conservative_control_fraction: 0.10
+      upper_control_fraction: 0.30
+    overlay:
+      rgb: [91, 187, 255]
+      note: Growing-season flow and flood exposure screen for low-salinity wet ground.
+  upland_dairying:
+    name: Upland dairying
+    rule: grazing_dairy
+    documentation_anchor: upland_dairying
+    land_pool: marginal_upland
+    parameters:
+      forage_dry_matter_fraction: 0.25
+    overlay: null
+  oilseed_fields:
+    name: Oilseed fields
+    rule: existing_fields
+    documentation_anchor: oilseed_fields
+    land_pool: cultivable_fields
+    parameters:
+      area_fraction: 0.05
+    overlay:
+      rgb: [202, 167, 80]
+      note: Share of existing fields with suitable oilseeds.

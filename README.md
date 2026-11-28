@@ -6,7 +6,7 @@ settlement opportunities for an east–west wrapping world.
 
 ## Start locally
 
-From the project root on Windows, with Python 3 installed:
+From the project root on Windows, with Python 3 and Node.js installed:
 
 ```powershell
 py -m pip install -r requirements.txt
@@ -43,6 +43,7 @@ presence or abundance. See [the module notes](docs/species_inspector.md).
 Open the species catalogue editor at `/frontend/nature/editor/` on the same
 local project server to review submissions and publish catalogue changes.
 See the [catalogue workflow](docs/species_inspector.md#catalogue-editing).
+The [production modes guide](docs/production_modes.md) connects catalogue crops to the shared rules used by the map and Production ledger.
 
 Each 25 km cell becomes one tile of 25 × 25 cells. A tile is built from the
 edges it shares with its neighbours, so adjacent tiles agree, requests in
@@ -194,6 +195,16 @@ The viewer port remains `WORLD_VIEWER_PORT` in `run_world.bat`, since it belongs
 to the local web server rather than world generation. Direct generator runs can
 also use the file with `py -m backend.export --config world.toml`.
 
+Enable ocean heat transport or seasonal wind diagnostics in
+`[climate.ocean_currents]` and `[climate.seasonal_winds]` in `world.toml`. Both
+default to off. To try both for one run, use
+`.\run_world.bat --ocean-currents --seasonal-winds`. Under **Climate**, choose
+**Ocean currents** for surface flow arrows and speed, or **Ocean heat
+transport** for sea and coastal warming and cooling. **Seasonal winds** and
+**Coastal upwelling** have a quarter selector in the map legend. Ocean heat
+transport affects annual temperatures. Seasonal winds and upwelling are
+diagnostics alongside the prevailing wind model.
+
 The launcher reads `world.toml`: seed 54321, a 16000 × 10000 km world,
 a 640 × 400 grid, and 80 plates. Without `--config`, `backend.export` uses
 the `WorldConfig` fallback: seed 12345, an 8000 × 5000 km world, a 320 × 200
@@ -246,12 +257,19 @@ its relevant subsystem when a matching atlas node exists. Selecting a node
 explains the real-world analogue, implemented approximation, limitations,
 incoming relationships, and source symbol.
 
-After selecting a cell, open **Carrying capacity** in the header to compare the
-five canonical species, nine production scenarios, and two technology packages.
-The view reports the food-supported population and density, binding nutrient,
-nutrient-specific ceilings, annual labor, and a per-system path from gross
-harvest through losses to species-usable food. Fixture values are visibly marked
-as provisional.
+Select **Local food support** on the map, then open a cell's **Production
+ledger**. The ledger starts with the same reference human scenario and shows
+land, catch, stored food, losses, nutrient ceilings, and labour. Switch to a
+named production scenario to explore crop and livestock options for the tile.
+Settlement details on the map show reachable support and resident population.
+
+The Map reference and Rain-fed baseline use the same catalogue solver. The
+map uses the configured map technology and assumes eligible rain-fed seed and
+stock are available. Named managed practices remain ledger trials. World
+generation uses Node.js to run the solver in a batch. The export includes the
+production catalogue used in that run so the server and browser can reconstruct
+a reference tile after catalogue edits. Regenerate the world to apply edits to
+the map. The regional server uses the companion `food_inputs.json`.
 
 Common generator options:
 

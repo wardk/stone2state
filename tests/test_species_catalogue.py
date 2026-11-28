@@ -8,8 +8,10 @@ import unittest
 from unittest.mock import Mock
 
 from backend.regional_server import RegionalHandler
+from backend.production_mode_guide import GUIDE, guide_bytes
 from backend.species_catalogue import (
-    APPROVED, ROOT, RUNTIME, dump_yaml, load_yaml, merge_submission, runtime_bytes, runtime_payload, validate,
+    APPROVED, ROOT, RUNTIME, dump_yaml, load_yaml, merge_submission, production_mode_registry, runtime_bytes,
+    runtime_payload, validate, validate_production_modes,
 )
 from backend.species_editor import Conflict, EditorStore
 
@@ -65,6 +67,18 @@ class SpeciesCatalogueTests(unittest.TestCase):
     def test_approved_yaml_rebuilds_the_runtime_file(self):
         self.assertEqual(validate(self.approved), [])
         self.assertEqual(runtime_bytes(self.approved), RUNTIME.read_bytes())
+        self.assertEqual(guide_bytes(self.approved), GUIDE.read_bytes())
+
+    def test_mode_registry_rejects_overlapping_pools_and_invalid_parameters(self):
+        registry = deepcopy(production_mode_registry())
+        treatments = registry["modes"]["andean_bench"]["land_treatments"]
+        registry["modes"]["andean_bench"]["pulse_rotation_treatment"] = "raised_beds"
+        treatments["raised_beds"]["land_pool"] = treatments["fields"]["land_pool"]
+        treatments["raised_beds"]["parameters"]["area_fraction"] = 1.1
+        paths = {issue["path"] for issue in validate_production_modes(registry)}
+        self.assertIn("modes.andean_bench.land_treatments.raised_beds.land_pool", paths)
+        self.assertIn("modes.andean_bench.land_treatments.raised_beds.parameters.area_fraction", paths)
+        self.assertIn("modes.andean_bench.pulse_rotation_treatment", paths)
 
     def test_contributor_updates_keep_omitted_fields_and_runtime_order(self):
         draft = merge_submission(self.approved, self.submission)
@@ -113,6 +127,9 @@ class SpeciesCatalogueTests(unittest.TestCase):
 
     def test_production_modes_project_confirmed_products_and_keep_cultivars_out_of_wild_ranges(self):
         payload = runtime_payload(self.approved)
+        bean = next(row for row in payload["species"] if row["Species_ID"] == "FL_123")
+        self.assertEqual(bean["products"][0]["food_id"], "food.pulse")
+        self.assertEqual(bean["products"][0]["production_mode_ids"], ["baseline", "pulse_rotation"])
         managed = {row["Species_ID"]: row for row in payload["production_species"]}
         self.assertEqual(set(managed), {"FL_243", "FL_244", "FL_245", "FL_249", "FL_250", "FL_251", "FL_252"})
         self.assertTrue(set(managed).isdisjoint(row["Species_ID"] for row in payload["species"]))
@@ -122,8 +139,69 @@ class SpeciesCatalogueTests(unittest.TestCase):
             self.assertEqual(managed[ident]["products"][0]["intercrop_group"], "floodplain_seed_mix")
         draft = deepcopy(self.approved)
         rice = next(row for row in draft["species"] if row["id"] == "FL_249")
-        rice["products"][0]["production_mode_ids"].append("not_a_mode")
-        self.assertIn("species.FL_249.products.0.production_mode_ids.1", {issue["path"] for issue in validate(draft)})
+        rice["harvest_operations"][0]["production_mode_ids"].append("not_a_mode")
+        self.assertIn("species.FL_249.harvest_operations.0.production_mode_ids.1", {issue["path"] for issue in validate(draft)})
+
+    def test_shared_harvest_links_and_effort_are_validated(self):
+        draft = deepcopy(self.approved)
+        cattail = next(row for row in draft["species"] if row["id"] == "FL_243")
+        self.assertEqual({product["harvest_operation_id"] for product in cattail["products"]}, {"cattail_rhizomes"})
+        cattail["harvest_operations"][0]["effort_tier"] = 5
+        cattail["products"][1]["production_system_ids"] = ["roots"]
+        cattail["products"][1]["food_id"] = "food.root"
+        paths = {issue["path"] for issue in validate(draft)}
+        self.assertIn("species.FL_243.harvest_operations.0.effort_tier", paths)
+        self.assertIn("species.FL_243.products.1.harvest_operation_id", paths)
+
+    def test_livestock_operations_project_and_validate_feed_rates(self):
+        payload = runtime_payload(self.approved)
+        livestock = {row["Species_ID"]: row for row in payload["species"]
+                     if any("livestock" in operation for operation in row.get("harvest_operations", []))}
+        self.assertEqual(set(livestock), {"FA_006", "FA_015", "FA_016", "FA_055"})
+        self.assertEqual(livestock["FA_015"]["products"][0]["food_id"], "food.terrestrial_meat")
+        draft = deepcopy(self.approved)
+        pig = next(row for row in draft["species"] if row["id"] == "FA_015")
+        pig["harvest_operations"][0]["livestock"]["max_grain_fraction"] = 1.1
+        self.assertIn("species.FA_015.harvest_operations.0.livestock.max_grain_fraction",
+                      {issue["path"] for issue in validate(draft)})
+
+    def test_upland_dairy_requires_a_mode_link_and_edible_product(self):
+        payload = runtime_payload(self.approved)
+        sheep = next(row for row in payload["species"] if row["Species_ID"] == "FA_016")
+        cheese = next(row for row in sheep["products"] if row["food_id"] == "food.dairy")
+        self.assertEqual(cheese["production_mode_ids"], ["upland_dairying"])
+        self.assertEqual(cheese["nutrition"]["fat_kg_per_edible_kg"], 0.32)
+        draft = deepcopy(self.approved)
+        sheep = next(row for row in draft["species"] if row["id"] == "FA_016")
+        sheep["harvest_operations"][1]["production_mode_ids"] = ["baseline"]
+        sheep["harvest_operations"][1]["livestock"]["annual_forage_dry_kg_per_ewe"] = 0
+        del sheep["products"][1]["post_harvest"]
+        paths = {issue["path"] for issue in validate(draft)}
+        self.assertIn("species.FA_016.harvest_operations.1.production_mode_ids", paths)
+        self.assertIn("species.FA_016.harvest_operations.1.livestock.annual_forage_dry_kg_per_ewe", paths)
+        self.assertIn("species.FA_016.products.1.post_harvest", paths)
+
+    def test_product_nutrition_and_recovery_project_and_validate(self):
+        payload = runtime_payload(self.approved)
+        palm = next(row for row in payload["species"] if row["Species_ID"] == "FL_077")["products"][0]
+        elder = next(row for row in payload["production_species"] if row["Species_ID"] == "FL_244")["products"][0]
+        self.assertEqual(palm["post_harvest"]["harvest_to_food_fraction"], 0.10)
+        self.assertEqual(elder["nutrition"]["fat_kg_per_edible_kg"], 0.25)
+        draft = deepcopy(self.approved)
+        bad_palm = next(row for row in draft["species"] if row["id"] == "FL_077")["products"][0]
+        bad_palm["post_harvest"]["storage_survival"] = 1.1
+        self.assertIn("species.FL_077.products.0.post_harvest.storage_survival",
+                      {issue["path"] for issue in validate(draft)})
+
+    def test_linseed_food_and_feed_share_gross_mass(self):
+        payload = runtime_payload(self.approved)
+        flax = next(row for row in payload["species"] if row["Species_ID"] == "FL_026")["products"][0]
+        self.assertEqual(flax["production_mode_ids"], ["oilseed_fields"])
+        self.assertEqual(flax["feed_recovery"]["name"], "Linseed press cake")
+        draft = deepcopy(self.approved)
+        bad_flax = next(row for row in draft["species"] if row["id"] == "FL_026")["products"][0]
+        bad_flax["feed_recovery"]["dry_kg_per_kg_harvest"] = 0.90
+        self.assertIn("species.FL_026.products.0.feed_recovery", {issue["path"] for issue in validate(draft)})
 
     def test_selective_publication_and_preview(self):
         with TemporaryDirectory() as directory:

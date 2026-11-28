@@ -9,6 +9,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.species_catalogue import APPROVED, RUNTIME, atomic_write, load_yaml, require_valid, runtime_bytes
+from backend.production_mode_guide import GUIDE, guide_bytes
 
 
 def main():
@@ -23,12 +24,18 @@ def main():
         catalogue = load_yaml(args.catalogue.read_text(encoding="utf-8-sig"))
         require_valid(catalogue)
         data = runtime_bytes(catalogue)
+        update_guide = args.catalogue.resolve() == APPROVED.resolve() and args.output.resolve() == RUNTIME.resolve()
+        guide = guide_bytes(catalogue) if update_guide else None
         if args.check:
             if not args.output.exists() or args.output.read_bytes() != data:
                 raise ValueError("Generated JSON is out of date. Run the exporter to rebuild it.")
-            print("Runtime JSON matches the approved YAML.")
+            if guide is not None and GUIDE.read_bytes() != guide:
+                raise ValueError("Production modes guide is out of date. Run the exporter to rebuild it.")
+            print("Generated catalogue files match the approved YAML.")
         else:
             atomic_write(args.output, data)
+            if guide is not None:
+                atomic_write(GUIDE, guide)
             print(f"Exported {sum(bool(item.get('runtime')) for item in catalogue['species'])} species to {args.output}")
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")

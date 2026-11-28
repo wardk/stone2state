@@ -1,0 +1,58 @@
+format_version: 1
+id: upland_market_town
+name: Upland market town
+description: >
+  Valley fields supply grain, pulses and roots. Milking flocks graze the uplands
+  in summer, with hay from lower meadows carrying them through winter.
+  Cheese and mutton supplement the staples, and a small share of fat comes from imported oil.
+reference_population: 10000
+diet_profile: reference_human
+basis: >
+  Illustrative annual-average food budget. The central portions form one diet.
+  The low and high portions are sensitivities for individual foods.
+food_sources:
+  - food: dry_grain
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 360, central: 440, high: 500}
+    nutrition_per_kg: {energy_kcal: 3450, protein_g: 110, fat_g: 45, fibre_g: 80}
+    basis: Valley grain after milling and storage losses.
+  - food: dry_pulses
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 40, central: 65, high: 90}
+    nutrition_per_kg: {energy_kcal: 3400, protein_g: 220, fat_g: 80, fibre_g: 150}
+  - food: roots_and_tubers
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 200, central: 300, high: 420}
+    nutrition_per_kg: {energy_kcal: 800, protein_g: 15, fat_g: 3, fibre_g: 25}
+  - food: sheep_cheese
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 16, central: 30, high: 47}
+    nutrition_per_kg: {energy_kcal: 3880, protein_g: 250, fat_g: 320, fibre_g: 0}
+    basis: Cheese delivered from seasonal milking after the lambs' share.
+  - food: mutton
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 15, central: 35, high: 55}
+    nutrition_per_kg: {energy_kcal: 2200, protein_g: 260, fat_g: 160, fibre_g: 0}
+    basis: Annual-average edible meat from the flock, including culls.
+  - food: edible_oil
+    source: trade
+    stored_edible_g_per_person_per_day: {low: 0, central: 5, high: 10}
+    nutrition_per_kg: {energy_kcal: 8840, protein_g: 0, fat_g: 1000, fibre_g: 0}
+    basis: Import assumption to test against a supplier's available surplus.
+  - food: fruit
+    source: local
+    stored_edible_g_per_person_per_day: {low: 30, central: 80, high: 130}
+    nutrition_per_kg: {energy_kcal: 600, protein_g: 7, fat_g: 4, fibre_g: 20}
+production_checks:
+  - Compare valley cropland and growing seasons with grain, pulse and root requirements.
+  - Estimate summer grazing and winter hay separately, then size the flock from the smaller capacity.
+  - Allocate flock feed once across milk, lambs and culls, then account for cheesemaking and storage.
+  - Trace edible oil to a producing district and check the route and surplus available.
+counterparts:
+  - {name: Cu She, cell: [502, 166], role: primary}
+  - {name: Myybonary, cell: [80, 128], role: comparison}
+references:
+  - title: Alpine pasture season
+    url: https://www.bak.admin.ch/en/alpine-pasture-season
+  - title: Project assumptions for upland dairying
+    path: docs/production_modes.md

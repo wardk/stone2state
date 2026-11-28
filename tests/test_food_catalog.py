@@ -58,6 +58,7 @@ class CanonicalFoodCatalogTests(unittest.TestCase):
                 "food.leafy_fibrous",
                 "food.insect_biomass",
                 "food.fish",
+                "food.dairy",
                 "food.terrestrial_meat",
             },
         )

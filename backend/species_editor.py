@@ -11,9 +11,10 @@ from urllib.parse import unquote, urlsplit
 import webbrowser
 
 from .regional_server import RegionalHandler
+from .production_mode_guide import GUIDE, guide_bytes
 from .species_catalogue import (
-    APPROVED, RUNTIME, ROOT, CODE, DISPERSAL, GUILDS, LEGACY_FIELDS, METRICS, USES,
-    PRODUCTION_MODES, atomic_write, dump_yaml, load_yaml, merge_submission, product_land_capabilities, product_options,
+    APPROVED, RUNTIME, ROOT, CODE, DISPERSAL, GUILDS, LEGACY_FIELDS, LIVESTOCK_SYSTEMS, METRICS, USES,
+    atomic_write, dump_yaml, load_yaml, merge_submission, product_land_capabilities, product_options, production_mode_labels,
     production_options, project, require_valid, runtime_bytes,
     validate,
 )
@@ -27,8 +28,9 @@ class Conflict(ValueError):
 
 
 class EditorStore:
-    def __init__(self, approved=APPROVED, runtime=RUNTIME, draft=DRAFT, preview=PREVIEW):
+    def __init__(self, approved=APPROVED, runtime=RUNTIME, draft=DRAFT, preview=PREVIEW, guide=None):
         self.approved, self.runtime, self.draft, self.preview = approved, runtime, draft, preview
+        self.guide = guide
         self.lock = Lock()
 
     def snapshot(self):
@@ -64,7 +66,9 @@ class EditorStore:
             "options": {"metrics": METRICS, "legacy": LEGACY_FIELDS, "guilds": GUILDS,
                         "dispersal": DISPERSAL, "uses": USES, "products": product_options(),
                         "production_systems": {key: item.name for key, item in production_options().items()},
-                        "product_land_capabilities": product_land_capabilities(), "production_modes": PRODUCTION_MODES},
+                        "product_land_capabilities": product_land_capabilities(),
+                        "production_modes": production_mode_labels(crop_only=True),
+                        "livestock_systems": LIVESTOCK_SYSTEMS},
         }
 
     def read(self):
@@ -113,23 +117,33 @@ class EditorStore:
                         existing[record["id"]] = record
                 candidate[key] = list(existing.values())
             require_valid(candidate)
+            guide = guide_bytes(candidate, self.guide) if self.guide is not None else None
+            runtime = runtime_bytes(candidate)
             if self.snapshot()["revision"] != state["revision"]:
                 raise Conflict("Catalogue files changed during review. Reload the editor.")
             # Save all draft work before replacing the approved pair. Restore the
             # original YAML if replacing the generated JSON fails.
             atomic_write(self.draft, dump_yaml(draft))
             previous_yaml = self.approved.read_bytes()
+            previous_runtime = self.runtime.read_bytes()
             atomic_write(self.approved, dump_yaml(candidate))
             try:
-                atomic_write(self.runtime, runtime_bytes(candidate))
+                atomic_write(self.runtime, runtime)
             except OSError:
                 atomic_write(self.approved, previous_yaml)
                 raise
+            if guide is not None:
+                try:
+                    atomic_write(self.guide, guide)
+                except OSError:
+                    atomic_write(self.approved, previous_yaml)
+                    atomic_write(self.runtime, previous_runtime)
+                    raise
             state = self.snapshot()
             return self.reviewed(state, state["draft"])
 
 
-DEFAULT_STORE = EditorStore()
+DEFAULT_STORE = EditorStore(guide=GUIDE)
 
 
 class EditorHandler(RegionalHandler):

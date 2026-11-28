@@ -11,6 +11,8 @@ from .volcanism import VolcanismConfig, VolcanismLayer
 from .food_catalog import PRODUCTION_SYSTEMS, REFERENCE_PORTFOLIOS, TECHNOLOGIES
 from .resource_potential import ResourcePotentialConfig, ResourcePotentialLayer
 from .sailing import SailingConfig, SailingLayer
+from .ocean_currents import OceanCurrentsConfig
+from .seasonal_winds import SeasonalWindsConfig
 from .surface_classes import SURFACE_LAKE, SURFACE_LAND, SURFACE_OCEAN
 from .topology import CylindricalTopology
 
@@ -100,8 +102,12 @@ class ClimateConfig:
     orographic_rain_strength: float = 0.42
     precipitation_scale_mm: float = 4800.0
     minimum_precipitation_mm: float = 90.0
+    ocean_currents: OceanCurrentsConfig = field(default_factory=OceanCurrentsConfig)
+    seasonal_winds: SeasonalWindsConfig = field(default_factory=SeasonalWindsConfig)
 
     def validate(self) -> None:
+        self.ocean_currents.validate()
+        self.seasonal_winds.validate()
         if self.axial_tilt_deg < 0:
             raise ValueError("axial_tilt_deg cannot be negative")
         if self.lapse_rate_c_per_km < 0:
@@ -371,8 +377,8 @@ class LandMovementMode:
 class PopulationGeographyConfig:
     """Versioned assumptions for geography of support and movement, not history."""
     package_id: str = "population-geography.late-preindustrial"
-    version: str = "1.3.0"
-    # Catalog ids: the technology scales yields; the portfolio is the folk-neutral food proxy.
+    version: str = "1.5.0"
+    # Catalogue IDs for the reference human production scenario.
     food_technology_id: str = "technology.improved_preindustrial"
     reference_portfolio_id: str = "portfolio.diversified-reference"
     conservative_food_land_fraction: float = 0.55
@@ -674,7 +680,7 @@ class WorldConfig:
     grid_width: int = 320
     grid_height: int = 200
     seed: int = 12345
-    generator_version: str = "0.19.3"
+    generator_version: str = "0.21.0"
     landscape_foundation: LandscapeFoundationConfig = field(default_factory=LandscapeFoundationConfig)
     climate: ClimateConfig = field(default_factory=ClimateConfig)
     hydrology: HydrologyConfig = field(default_factory=HydrologyConfig)
@@ -774,6 +780,17 @@ class ClimateLayer:
     orographic_precipitation_mm: np.ndarray
     annual_precipitation_mm: np.ndarray
     seasonal_precipitation_mm: np.ndarray
+    ocean_current_u_ms: np.ndarray | None = None
+    ocean_current_v_ms: np.ndarray | None = None
+    ocean_current_speed_ms: np.ndarray | None = None
+    ocean_sst_anomaly_c: np.ndarray | None = None
+    ocean_current_temperature_effect_c: np.ndarray | None = None
+    ocean_gyre_streamfunction: np.ndarray | None = None
+    ocean_basin_id: np.ndarray | None = None
+    seasonal_wind_x: np.ndarray | None = None
+    seasonal_wind_y: np.ndarray | None = None
+    seasonal_upwelling_index: np.ndarray | None = None
+    annual_upwelling_index: np.ndarray | None = None
 
 
 @dataclass(frozen=True)
@@ -1657,6 +1674,12 @@ class World:
             "support": {
                 name: float(getattr(support, name)[y, x])
                 for name in support.__dataclass_fields__
+                if name != "local_food"
+            },
+            "local_food": {
+                name: getattr(support.local_food, name)[y, x].item()
+                for name in ("people", "nutrient_ceiling_people", "constraint_mask", "stored_kg",
+                             "available_labour_hours", "fish_kg")
             },
             "movement": {
                 name: (float(value[y, x]) if np.isfinite(value[y, x]) else None)

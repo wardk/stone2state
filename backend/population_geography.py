@@ -15,11 +15,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .food_catalog import REFERENCE_PORTFOLIOS, TECHNOLOGIES
+from .food_catalog import PRODUCTION_SYSTEMS, REFERENCE_PORTFOLIOS, TECHNOLOGIES
 from .generation_result import StageContract, timed_generation
+from .catalogue_reference import catalogue_support
+from .reference_food import ReferenceSupport
 from .resource_potential import coastal_masks
 from .surface_classes import SURFACE_LAND
-from .world import LandMovementMode
+from .world import FishingConfig, LandMovementMode
 
 # Frozen after rec-4 sweep 2026-09-27 (elasticity < 0.005 on every outcome); see output/sensitivity/summary.md.
 # Foot travel is cheaper than pack or wagon travel everywhere, so catchments and
@@ -89,6 +91,9 @@ class PopulationSupportLayer:
     attainable_support_people: np.ndarray
     concentrated_population_potential: np.ndarray
     known_omission_count: np.ndarray
+    local_food: ReferenceSupport
+    legacy_support_people: np.ndarray
+    settlement_suitability: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -297,12 +302,12 @@ def _freshwater_access(
     return access, source_distance, winning_reliability, routed_access, local_runoff_access
 
 
-def _support_fields(config, topology, elevation, climate, hydrology, soil, vegetation, food, resources):
+def _support_fields(config, topology, elevation, climate, hydrology, soil, vegetation, food, resources,
+                    production_systems=PRODUCTION_SYSTEMS, fishing=FishingConfig()):
     land = hydrology.surface_class_code == SURFACE_LAND
     caps = food.land_capability_fractions
     cell_ha = (topology.cell_width_km) * (topology.cell_height_km) * 100.0
-    # A folk-neutral food proxy from the catalog.  Species nutrition belongs to
-    # the carrying-capacity evaluators, downstream of where centres are placed.
+    # Preserve the previous proxy for comparison during migration.
     portfolio = REFERENCE_PORTFOLIOS[config.reference_portfolio_id]
     technology = TECHNOLOGIES[config.food_technology_id]
     food_kg = np.zeros_like(elevation.elevation_m, dtype=float)
@@ -346,11 +351,16 @@ def _support_fields(config, topology, elevation, climate, hydrology, soil, veget
         * (workable_floor + (1 - workable_floor) * workable) * reliability
         * (1.0 - c.support_hazard_penalty * hazard)
     )
-    conservative = np.where(land, (conservative_food + aquatic_food) * base_constraint, 0.0)
-    attainable = np.where(land, (attainable_food + aquatic_food) * np.minimum(
-        1.0, c.support_attainable_constraint_floor + c.support_attainable_constraint_gain * base_constraint
-    ), 0.0)
-    dense = conservative * np.minimum.reduce((
+    legacy = np.where(land, (conservative_food + aquatic_food) * base_constraint, 0.0)
+    # Reference calculations use the precision published in world.json so a
+    # tile trace can be reproduced from the static export.
+    reference = catalogue_support(
+        cell_ha, elevation, climate, hydrology, soil, vegetation, food, resources,
+        portfolio, technology, production_systems, fishing,
+    )
+    suitability = np.where(land, base_constraint, 0.0)
+    conservative = np.where(land, reference.people, 0.0)
+    dense = conservative * suitability * np.minimum.reduce((
         np.clip(freshwater / _DENSE_FRESHWATER_SATURATION, 0, 1),
         np.clip((fuel + _DENSE_FUEL_OFFSET) / c.support_dense_fuel_saturation, 0, 1),
         workable,
@@ -359,7 +369,8 @@ def _support_fields(config, topology, elevation, climate, hydrology, soil, veget
     return PopulationSupportLayer(
         conservative_food, attainable_food, aquatic_food, freshwater, freshwater_distance,
         freshwater_reliability, routed_freshwater, local_runoff_freshwater, thermal, useful,
-        workable, reliability, hazard, fuel, complement, conservative, attainable, dense, omissions,
+        workable, reliability, hazard, fuel, complement, conservative, reference.nutrient_ceiling_people,
+        dense, omissions, reference, legacy, suitability,
     )
 
 
@@ -458,7 +469,7 @@ def _detect_candidates(
     cell_scale = min(topology.cell_width_km, topology.cell_height_km)
     radius = max(1, int(ceil(config.candidate_service_radius_km / cell_scale)))
     score = (
-        support.conservative_support_people
+        support.conservative_support_people * support.settlement_suitability
         + config.candidate_concentrated_weight * support.concentrated_population_potential
     ) * attraction
     maxima = _neighbor_max(score, radius)
@@ -782,17 +793,21 @@ CONTRACT = StageContract(
         "elevation.slope_m_per_km",
         "climate.annual_precipitation_mm", "climate.annual_temperature_c",
         "climate.seasonal_precipitation_mm",
+        "climate.seasonal_temperature_amplitude_c",
         "elevation.elevation_m",
-        "food.by_category", "food.land_capability_fractions",
+        "food.by_category", "food.land_capability_fractions", "food.dry_land_fraction",
         "hydrology.discharge_m3_s", "hydrology.estuary_id", "hydrology.high_flow_ratio", "hydrology.lake_id",
         "hydrology.local_runoff_mm", "hydrology.low_flow_ratio", "hydrology.perenniality_index",
         "hydrology.seasonally_inundated_fraction",
         "hydrology.surface_class_code", "hydrology.watershed_id",
+        "hydrology.geomorphic_floodplain_fraction", "hydrology.river_segment_id",
         # Fishing, fuelwood, navigability, and coastal transport are owned by resource potential.
         "resource_potential.aquatic_edible_food_kg_year", "resource_potential.by_resource",
+        "resource_potential.fishing_entitlement_kg_year",
         "sailing.route",
-        "soil.erosion_risk", "soil.waterlogging_fraction",
+        "soil.erosion_risk", "soil.waterlogging_fraction", "soil.mineral_nutrient_supply", "soil.salinity", "soil.clay_fraction",
         "vegetation.growing_season_fraction",
+        "vegetation.moisture_availability",
         "vegetation.shrub_cover_fraction", "vegetation.tree_cover_fraction",
     ),
     source="backend.population_geography.generate_population_geography",
@@ -812,8 +827,13 @@ def generate_population_geography(
     sailing: SailingLayer,
     *,
     seed: int,
+    production_systems=PRODUCTION_SYSTEMS,
+    fishing=FishingConfig(),
 ) -> PopulationGeographyLayer:
-    support = _support_fields(config, topology, elevation, climate, hydrology, soil, vegetation, food, resources)
+    support = _support_fields(
+        config, topology, elevation, climate, hydrology, soil, vegetation, food, resources,
+        production_systems, fishing,
+    )
     movement = _movement_fields(config, elevation, hydrology, soil, vegetation, resources)
     _, coastal_land, _ = coastal_masks(hydrology.surface_class_code)
     harbour = resources.by_resource["sheltered_harbour"]

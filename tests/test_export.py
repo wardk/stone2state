@@ -2,10 +2,13 @@ from backend.world import LandscapeFoundationConfig
 import unittest
 import json
 from copy import deepcopy
+from dataclasses import replace
 
 from backend.export import compact_ocean_columns, world_to_dict
 from backend.fieldbook import fieldbook_from_export
 from backend.generation import generate_world
+from backend.ocean_currents import OceanCurrentsConfig
+from backend.seasonal_winds import SeasonalWindsConfig
 from backend.world import ClimateConfig, TectonicsConfig, WorldConfig
 
 
@@ -36,6 +39,30 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(columns["shore_dry_land_fraction"],
                          [round(float(value), 4) for value in
                           self.world.food_production_potential.dry_land_fraction.ravel()])
+
+    def test_enabled_climate_diagnostics_use_row_major_cells_and_quarter_order(self):
+        config = replace(
+            self.world.config,
+            climate=replace(
+                self.world.config.climate,
+                ocean_currents=OceanCurrentsConfig(enabled=True),
+                seasonal_winds=SeasonalWindsConfig(enabled=True),
+            ),
+        )
+        world = generate_world(config=config)
+        columns = world_to_dict(world)["cell_columns"]
+        index = config.grid_width + 2
+        self.assertNotIn("ocean_current_speed_ms", self.data["cell_columns"])
+        self.assertNotIn("seasonal_wind_x", self.data["cell_columns"])
+        self.assertEqual(len(columns["ocean_basin_id"]), config.grid_width * config.grid_height)
+        self.assertEqual(
+            columns["seasonal_wind_x"][index],
+            [round(float(value), 4) for value in world.climate.seasonal_wind_x[:, 1, 2]],
+        )
+        self.assertEqual(
+            columns["ocean_current_temperature_effect_c"][index],
+            round(float(world.climate.ocean_current_temperature_effect_c[1, 2]), 4),
+        )
 
     def test_compact_ocean_columns_preserve_every_cell_value(self):
         original = self.data["cell_columns"]
@@ -297,14 +324,16 @@ class ExportTests(unittest.TestCase):
             "population_geography.routed_freshwater": "population_support_routed_freshwater_access",
             "population_geography.local_runoff_water": "population_support_local_runoff_freshwater_access",
             "population_geography.freshwater_access": "population_support_freshwater_access",
-            "population_geography.population_support": "population_support_conservative_people",
+            "population_geography.population_support": "local_food_support_people",
+            "population_geography.settlement_suitability": "settlement_suitability",
         }
         for node_id, output_field in expected.items():
             self.assertIn(node_id, nodes)
             self.assertEqual(nodes[node_id]["output_field"], output_field)
         relation_pairs = {(relation["source"], relation["target"]) for relation in atlas["relations"]}
         self.assertIn(("population_geography.freshwater_distance", "population_geography.routed_freshwater"), relation_pairs)
-        self.assertIn(("population_geography.freshwater_access", "population_geography.population_support"), relation_pairs)
+        self.assertIn(("population_geography.freshwater_access", "population_geography.settlement_suitability"), relation_pairs)
+        self.assertNotIn(("population_geography.freshwater_access", "population_geography.population_support"), relation_pairs)
 
 
 if __name__ == "__main__":

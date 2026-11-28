@@ -12,11 +12,14 @@
 .ledger-scenario label { display: grid; gap: 5px; color: #c8d2c8; }
 .ledger-scenario label[hidden] { display: none; }
 .ledger-scenario select, .ledger-scenario input { max-width: 100%; padding: 7px; font: inherit; color: inherit; background: #18211c; border: 1px solid #526057; }
-.ledger-seeds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 5px 14px; padding: 10px 0; }
+.ledger-scenario .ledger-rotation-choice { display: flex; align-items: flex-end; padding-bottom: 8px; }
+.ledger-rotation-choice span { display: flex; align-items: center; gap: 6px; }
+.ledger-seeds:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 5px 14px; padding: 10px 0; }
 .ledger-seeds label { display: flex; align-items: center; gap: 6px; }
 .ledger-method, .ledger-status { color: #aab5ae; font-size: 14px; line-height: 1.55; }
 .ledger-method summary { color: #dfc389; width: fit-content; }
 .ledger-method p { max-width: 82ch; }
+.ledger-reference-assumptions .ledger-values { max-width: 40rem; margin-top: 8px; }
 .ledger-summary { grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr)); }
 .ledger-summary .capacity-headline strong { font-size: clamp(24px, 3vw, 39px); overflow-wrap: anywhere; }
 .ledger-summary .capacity-metric strong { text-transform: none; }

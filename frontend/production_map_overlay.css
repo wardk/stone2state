@@ -2,6 +2,7 @@
 .production-overlay-legend { color: #c6d4cb; font-size: 12px; }
 .production-overlay-legend strong { color: #e1eade; font-weight: 650; }
 .production-overlay-legend p { margin: 6px 0; line-height: 1.35; }
+.production-overlay-legend a, .ledger-method a { color: #dfc389; }
 .production-overlay-bands { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; }
 .production-overlay-bands span { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
 .production-overlay-bands i { width: 11px; height: 11px; border-radius: 2px; }

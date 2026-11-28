@@ -66,6 +66,9 @@ FOODS = FrozenDict(
         "food.fish": FoodCategory(
             "food.fish", "Fresh fish", 1500.0, 0.200, 0.070, 0.0, True
         ),
+        "food.dairy": FoodCategory(
+            "food.dairy", "Stored dairy", 3880.0, 0.250, 0.320, 0.0, True
+        ),
         "food.terrestrial_meat": FoodCategory(
             "food.terrestrial_meat",
             "Fresh terrestrial meat",
@@ -215,6 +218,7 @@ SPECIES = FrozenDict(
                 "food.leafy_fibrous": 0.64,
                 "food.insect_biomass": 0.38,
                 "food.fish": 0.32,
+                "food.dairy": 0.0,
                 "food.terrestrial_meat": 0.30,
             },
         ),
@@ -235,6 +239,7 @@ SPECIES = FrozenDict(
                 "food.leafy_fibrous": 0.40,
                 "food.insect_biomass": 0.83,
                 "food.fish": 0.89,
+                "food.dairy": 0.0,
                 "food.terrestrial_meat": 0.90,
             },
         ),
@@ -255,6 +260,7 @@ SPECIES = FrozenDict(
                 "food.leafy_fibrous": 0.91,
                 "food.insect_biomass": 0.27,
                 "food.fish": 0.22,
+                "food.dairy": 0.0,
                 "food.terrestrial_meat": 0.20,
             },
         ),
@@ -275,6 +281,7 @@ SPECIES = FrozenDict(
                 "food.leafy_fibrous": 0.06,
                 "food.insect_biomass": 0.91,
                 "food.fish": 0.94,
+                "food.dairy": 0.0,
                 "food.terrestrial_meat": 0.96,
             },
         ),
@@ -295,6 +302,7 @@ SPECIES = FrozenDict(
                 "food.leafy_fibrous": 0.12,
                 "food.insect_biomass": 0.88,
                 "food.fish": 0.98,
+                "food.dairy": 0.0,
                 "food.terrestrial_meat": 0.87,
             },
         ),
@@ -368,6 +376,11 @@ SCENARIOS = FrozenDict(
 
 
 # Species-neutral proxies for population geography's candidate placement.
+REFERENCE_HUMAN = SpeciesProfile(
+    "reference_human", "Reference human", 2250.0, 55.0, 45.0, 25.0, 0.0,
+    {food_id: 1.0 for food_id in FOODS},
+)
+
 REFERENCE_PORTFOLIOS = FrozenDict(
     {
         "portfolio.diversified-reference": ReferencePortfolio(

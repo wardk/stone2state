@@ -80,6 +80,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }.range-labels { d
 .food-potential-scope { margin: 12px 0 0; color: #6f7772; font-size: 9px; line-height: 1.55; }
 dl { margin: 0; }dl div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #222b27; font-size: 11px; }dt { color: #76807b; }dd { margin: 0; text-align: right; color: #c9cecb; }
 .contribution-label { margin-top: 22px; }.contributions { display: grid; gap: 8px; }.contributions div { display: flex; justify-content: space-between; padding: 10px; background: var(--panel-2); font-size: 11px; }.contributions span { color: #7e8883; }.contributions strong { font-family: ui-monospace, monospace; }
+dl div[hidden] { display: none; }
 .boundary-card { display: grid; gap: 5px; margin-top: 20px; padding: 13px; border-left: 2px solid var(--accent); background: #181d1b; }.boundary-card .eyebrow { margin: 0; }.boundary-card strong { text-transform: capitalize; }.boundary-card small { color: var(--muted); }
 
 .atlas-panel { position: absolute; z-index: 4; inset: 0; overflow: auto; padding: 24px; background: #0d1210; }
@@ -380,6 +381,9 @@ aside { padding: 20px; }
 .legend-heading strong { color: #f2d48f; font: 12px ui-monospace, monospace; text-align: right; }
 .legend-ramp-caption { margin: 0 0 6px; color: #b7c2bd; font-size: 11px; font-weight: 650; letter-spacing: .04em; }
 .legend-ramp { height: 8px; border-radius: 99px; background: linear-gradient(90deg,#082f49,#1c7685,#d0ae58,#f0e6bd); }
+.legend-quarter { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: #b7c2bd; font-size: 12px; }
+.legend-quarter select { padding: 4px 7px; border: 1px solid var(--line); border-radius: 4px; background: #111c1a; color: #e9f2df; font: inherit; }
+.legend-quarter[hidden], .legend-scale[hidden] { display: none; }
 .legend-scale { margin-top: 7px; color: #82918a; font: 11px ui-monospace, monospace; }
 .legend-secondary { margin-top: 11px; padding-top: 10px; border-top: 1px solid #31403d; }
 .legend-secondary-heading { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 6px; }

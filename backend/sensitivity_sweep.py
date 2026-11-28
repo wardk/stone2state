@@ -48,7 +48,7 @@ UP_FACTOR = 1.25
 EPSILON = 1e-9
 METRICS = (
     "conservative_support_people", "attainable_support_people", "aquatic_share",
-    "mean_land_freshwater_access", "unassigned_support_fraction", "candidate_count",
+    "mean_land_freshwater_access", "mean_land_settlement_suitability", "unassigned_support_fraction", "candidate_count",
     "candidate_stability", "port_role_count", "river_port_role_count",
     "connection_count", "mean_connection_degree", "total_potential_flow",
 )
@@ -119,7 +119,7 @@ def outcome_metrics(world: World, layer, baseline_candidates=None, radius_km=Non
     support = layer.support
     conservative = support.conservative_support_people
     total = float(np.sum(conservative))
-    food = float(np.sum(support.terrestrial_food_people_conservative[land] + support.aquatic_food_people[land]))
+    food = float(np.sum(support.local_food.stored_kg[land]))
     candidates = layer.candidates
     stability = 1.0
     if baseline_candidates is not None:
@@ -133,8 +133,9 @@ def outcome_metrics(world: World, layer, baseline_candidates=None, radius_km=Non
     return {
         "conservative_support_people": total,
         "attainable_support_people": float(np.sum(support.attainable_support_people)),
-        "aquatic_share": float(np.sum(support.aquatic_food_people[land])) / max(food, EPSILON),
+        "aquatic_share": float(np.sum(support.local_food.fish_kg[land])) / max(food, EPSILON),
         "mean_land_freshwater_access": float(np.mean(support.freshwater_access[land])) if np.any(land) else 0.0,
+        "mean_land_settlement_suitability": float(np.mean(support.settlement_suitability[land])) if np.any(land) else 0.0,
         "unassigned_support_fraction": float(np.sum(conservative * layer.unassigned_support_fraction)) / max(total, EPSILON),
         "candidate_count": float(len(candidates)),
         "candidate_stability": float(stability),
@@ -166,6 +167,8 @@ def rerun_outcomes(world: World, config: WorldConfig):
     return generate_population_geography(
         config.population_geography, world.topology, world.elevation, world.climate, world.hydrology,
         world.soil, world.vegetation, world.food_production_potential, resources, sailing, seed=config.seed,
+        production_systems={system.id: system for system in config.agriculture.production_systems},
+        fishing=config.fishing,
     )
 
 

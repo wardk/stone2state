@@ -6,8 +6,8 @@
   <meta name="description" content="Generate and inspect the interconnected forces shaping a fictional world, from tectonics and climate to resources, population, and settlement.">
   <title>Stone to State — From Bedrock to Civilization</title>
   <link rel="stylesheet" href="style.css?v=overworld-naming-7">
-  <link rel="stylesheet" href="production_ledger.css?v=4">
-  <link rel="stylesheet" href="production_map_overlay.css?v=1">
+  <link rel="stylesheet" href="production_ledger.css?v=7">
+  <link rel="stylesheet" href="production_map_overlay.css?v=2">
 </head>
 <body>
   <header>
@@ -16,8 +16,6 @@
     <div class="view-switch" role="group" aria-label="Workspace view">
       <button id="showMapView" class="active" type="button">Inspect</button>
       <button id="showAtlasView" type="button">Trace model</button>
-      <button id="showCapacityView" type="button">Capacity</button>
-      <button id="showSettlementView" type="button">Settlement</button>
       <button id="showProductionLedger" type="button">Production ledger</button>
     </div>
     <a class="legacy-link" href="../frontend-legacy/">Legacy</a>
@@ -52,6 +50,10 @@
           <button class="layer" data-layer="plates">Plates</button>
           <button class="layer" data-layer="crust">Crust</button>
           <button class="layer" data-layer="temperature">Temperature</button>
+          <button class="layer" data-layer="ocean_currents" data-search-aliases="gyres surface current speed">Ocean currents</button>
+          <button class="layer" data-layer="ocean_heat" data-search-aliases="sst anomaly coastal temperature">Ocean heat transport</button>
+          <button class="layer" data-layer="seasonal_winds" data-search-aliases="wind quarters monsoon">Seasonal winds</button>
+          <button class="layer" data-layer="coastal_upwelling">Coastal upwelling</button>
           <button class="layer" data-layer="continentality">Distance from ocean (continentality)</button>
           <button class="layer" data-layer="precipitation">Annual precipitation</button>
           <button class="layer" data-layer="hydrology" data-search-aliases="hydrology discharge runoff perenniality secondary rivers smaller channels creeks estuaries river mouths">Rivers and flow</button>
@@ -88,7 +90,7 @@
           <button class="layer" data-layer="carbon_capacity">Carbon storage capacity</button>
           <button class="layer" data-layer="biome">Potential biome</button>
           <button class="layer" data-layer="productivity">Productivity</button>
-          <button class="layer" data-layer="population_support">Population support</button>
+          <button class="layer" data-layer="population_support">Local food support</button>
           <button class="layer" data-layer="freshwater_access">Freshwater access</button>
           <button class="layer" data-layer="wagon_cost">Wagon travel difficulty</button>
           <button class="layer" data-layer="local_catchments">Local catchments</button>
@@ -123,10 +125,6 @@
         <label class="production-overlay-select">Managed farming potential
           <select id="productionOverlay" class="resource-selector" disabled>
             <option value="">Off</option>
-            <option value="irrigated_rice_terrace">Rice terraces</option>
-            <option value="andean_bench">Andean benches</option>
-            <option value="flood_recession">Flood-recession cropping</option>
-            <option value="sluice_managed_fields">Sluice-managed fields</option>
           </select>
         </label>
         <p id="productionOverlayStatus" class="hint" role="status" hidden></p>
@@ -180,9 +178,17 @@
       <div id="sailingRoutePrompt" class="measurement-panel" role="status" hidden><div><span>SAILING ROUTE</span><strong id="sailingRoutePromptText">Choose a coastal departure cell</strong><small>Click two land cells beside the generated ocean. Drag to pan.</small></div><button id="clearSailingRoute" type="button" aria-label="Clear sailing route" title="Clear sailing route">×</button></div>
       <div id="mapLegend" class="map-legend" aria-label="Active layer legend">
         <div class="legend-heading"><span id="legendUnit">Elevation · metres</span><strong id="legendSelected">Select a cell</strong></div>
+        <label id="climateQuarterControl" class="legend-quarter" hidden>Calendar quarter
+          <select id="climateQuarter">
+            <option value="0">Q1 · Jan–Mar</option>
+            <option value="1">Q2 · Apr–Jun</option>
+            <option value="2">Q3 · Jul–Sep</option>
+            <option value="3">Q4 · Oct–Dec</option>
+          </select>
+        </label>
         <div id="legendRampCaption" class="legend-ramp-caption" hidden>Land cells</div>
         <div id="legendRamp" class="legend-ramp"></div>
-        <div class="legend-scale"><span id="legendMin">—</span><span id="legendMedian">world median —</span><span id="legendMax">—</span></div>
+        <div id="legendScale" class="legend-scale"><span id="legendMin">—</span><span id="legendMedian">world median —</span><span id="legendMax">—</span></div>
         <div id="legendSecondary" class="legend-secondary" hidden>
           <div class="legend-secondary-heading"><span>Ocean cells</span><small>same rainfall values · marine palette</small></div>
           <div id="legendSecondaryRamp" class="legend-ramp"></div>
@@ -191,6 +197,7 @@
           <strong id="productionOverlayTitle"></strong>
           <div id="productionOverlayBands" class="production-overlay-bands"></div>
           <p id="productionOverlayNote"></p>
+          <p><a id="productionOverlayGuide" href="../docs/production_modes.md">Production modes guide</a></p>
           <div class="production-overlay-selection">
             <span id="productionOverlayCell"></span>
             <button id="openOverlayLedger" class="quiet-button" type="button" disabled>Open ledger</button>
@@ -219,51 +226,6 @@
         <div id="atlasGraph" class="atlas-graph" aria-label="Simulation dependency diagram"></div>
         <article id="atlasDetail" class="atlas-detail" aria-live="polite"></article>
       </div>
-      <div id="capacityPanel" class="capacity-panel" hidden>
-        <div class="capacity-toolbar">
-          <div>
-            <p class="eyebrow">FOOD-SUPPORTED POPULATION</p>
-            <h1>Carrying-capacity estimate</h1>
-            <p id="capacityCellLabel" class="capacity-cell-label">Select a world cell to begin.</p>
-          </div>
-          <button id="capacityChooseCell" class="quiet-button" type="button">Choose another cell</button>
-        </div>
-        <div class="capacity-controls" aria-label="Carrying-capacity assumptions">
-          <label>Species<select id="capacitySpecies"></select></label>
-          <label>Production scenario<select id="capacityScenario"></select></label>
-          <label>Technology<select id="capacityTechnology"></select></label>
-        </div>
-        <div id="capacityEmpty" class="capacity-empty">
-          <strong>No cell selected</strong>
-          <span>Choose a location in the World view, then return here for its estimate.</span>
-          <button id="capacitySelectCell" type="button">Open world map</button>
-        </div>
-        <div id="capacityResults" class="capacity-results" aria-live="polite" hidden>
-          <section class="capacity-summary">
-            <div class="capacity-headline">
-              <span>SUPPORTED POPULATION IN CELL</span>
-              <strong id="capacityPopulation">—</strong>
-              <small id="capacityPopulationDetail">—</small>
-            </div>
-            <div class="capacity-metric"><span>Density</span><strong id="capacityDensity">—</strong><small>people per usable land km²</small></div>
-            <div class="capacity-metric"><span>Limiting nutrient</span><strong id="capacityLimiting">—</strong><small id="capacityWarning">Food ceiling only</small></div>
-            <div class="capacity-metric"><span>Food labor</span><strong id="capacityLabor">—</strong><small>hours per supported person/year</small></div>
-          </section>
-          <section class="capacity-section">
-            <div class="capacity-section-heading"><div><p class="eyebrow">NUTRIENT CEILINGS</p><h2>What constrains this population</h2></div><span>Lowest positive requirement wins</span></div>
-            <div id="capacityNutrients" class="capacity-nutrients"></div>
-          </section>
-          <section class="capacity-section">
-            <div class="capacity-section-heading"><div><p class="eyebrow">PRODUCTION BREAKDOWN</p><h2>How the scenario uses this cell</h2></div><span id="capacityAllocatedLand">—</span></div>
-            <div id="capacityProduction" class="capacity-production"></div>
-          </section>
-          <section class="capacity-footnotes">
-            <div><p class="eyebrow">INTERPRETATION</p><p>This is a deterministic annual food ceiling under the selected assumptions, not an observed population.</p></div>
-            <div><p class="eyebrow">OMITTED CONSTRAINTS</p><p>Water, shelter, disease, conflict, trade, and non-food land use are not binding yet.</p></div>
-            <span id="capacityCalibration">Provisional fixture values</span>
-          </section>
-        </div>
-      </div>
       <div id="productionLedgerPanel" class="capacity-panel" hidden>
         <div class="capacity-toolbar">
           <div><h1>Production ledger</h1><p id="ledgerCellLabel" class="capacity-cell-label">Select a world cell to begin.</p></div>
@@ -272,87 +234,23 @@
             <button id="ledgerChooseCell" class="quiet-button" type="button">Choose a cell on the map</button>
           </div>
         </div>
+        <details id="ledgerReferenceAssumptions" class="ledger-method ledger-reference-assumptions" hidden>
+          <summary>Reference human assumptions</summary>
+          <div id="ledgerReferenceInputs"></div>
+        </details>
         <div class="ledger-scenario">
           <label>Production scenario <select id="ledgerMode"><option value="baseline">Rain-fed baseline</option></select></label>
+          <label id="ledgerPulseRotationControl" class="ledger-rotation-choice" hidden><span><input id="ledgerPulseRotation" type="checkbox"> Rotate pulses on existing fields</span></label>
+          <label id="ledgerWaterCaseControl" hidden>Water-controlled area<select id="ledgerWaterCase"><option value="conservative">Conservative estimate</option><option value="upper">Upper estimate</option><option value="manual">Manual override</option></select></label>
           <label id="ledgerIrrigation" hidden><span id="ledgerWaterAreaLabel">Assumed irrigable hectares</span><input id="ledgerIrrigableHa" type="number" min="0" step="any" placeholder="0"></label>
         </div>
         <details id="ledgerSeedAccess" class="ledger-method" hidden>
-          <summary id="ledgerSeedSummary">Assumed seed access</summary>
+          <summary id="ledgerSeedSummary">Assumed seed and stock access</summary>
           <div id="ledgerSeedChoices" class="ledger-seeds"></div>
+          <div id="ledgerReferenceSeedInputs" class="ledger-reference-assumptions" hidden></div>
         </details>
-        <div id="ledgerMethod" class="ledger-method">
-          <p>Rain-fed hand cultivation, basic storage, mature orchards, and available seed. Yields, losses, labor, and energy density use provisional food-system defaults.</p>
-          <details><summary>How the comparison works</summary>
-            <p>Catalogue yield is the reference yield multiplied by the technology factor and the lowest environmental response. The crop rows show the bounds, tapers, and inputs for each response. Seasonal temperature range is twice the exported amplitude. Rainfall seasonality is one minus the driest season’s rainfall divided by the mean seasonal rainfall, with a 1 mm denominator floor.</p>
-            <p>Soil moisture uses a tile-scale proxy, adjusted upward on wet ground using waterlogging. Moisture outside the preferred band reduces yield gradually. Low mineral nutrient supply reduces yield toward the food system’s floor. Above the crop’s optimum, nutrient supply carries no extra penalty.</p>
-            <p>Each estimate starts with the same reference-portfolio hectare budgets. Published catalogue products link crops to food systems and eligible land. Crops are ranked by stored calories per hectare, or stored feed per hectare for forage. A candidate takes available hectares up to its system budget. Rice draws from wet ground beyond the root reserve. The root budget is sized from wet ground and can draw on spare field hectares for dry-ground roots. Empty budgets stay unused. The generic estimate uses exported generic yields and the same harvest accounting.</p>
-            <p>Totals cover terrestrial crops. Clover and oak mast appear as feed. Both estimates use rounded 25 km export data and are independent of settlement carrying capacity.</p>
-          </details>
-        </div>
         <p id="ledgerStatus" class="ledger-status" role="status"></p>
         <div id="ledgerResults"></div>
-      </div>
-      <div id="settlementPanel" class="capacity-panel settlement-panel" hidden>
-        <div class="capacity-toolbar">
-          <div>
-            <p class="eyebrow">FIXED-COMPOSITION RESOURCE ACCOUNTING</p>
-            <h1>Settlement resource ledger</h1>
-            <p id="settlementCellLabel" class="capacity-cell-label">Select a world cell to begin.</p>
-          </div>
-          <button id="settlementChooseCell" class="quiet-button" type="button">Choose another cell</button>
-        </div>
-        <div class="capacity-controls settlement-controls" aria-label="Settlement assumptions">
-          <label>Production scenario<select id="settlementScenario"></select></label>
-          <label>Technology<select id="settlementTechnology"></select></label>
-          <div class="settlement-composition">
-            <div class="settlement-composition-heading">
-              <span>Population composition</span>
-              <div class="settlement-composition-actions">
-                <button id="settlementEqualMix" type="button">Equal split</button>
-                <button id="settlementResetMix" type="button">Reset</button>
-              </div>
-            </div>
-            <div id="settlementMixBar" class="settlement-mix-bar" role="img" aria-label="Population composition"></div>
-            <div id="settlementMix" class="settlement-mix"></div>
-            <small><span id="settlementMixTotal">100% total</span> · Editing one share automatically rebalances the unlocked folk.</small>
-          </div>
-        </div>
-        <div id="settlementEmpty" class="capacity-empty">
-          <strong>No cell selected</strong>
-          <span>Choose a terrestrial location in the World view, then return here to evaluate its shared resource ledger.</span>
-          <button id="settlementSelectCell" type="button">Open world map</button>
-        </div>
-        <div id="settlementResults" class="capacity-results" aria-live="polite" hidden>
-          <div id="settlementInvalid" class="settlement-invalid" hidden>Population shares must be nonnegative and total 100%.</div>
-          <section class="capacity-summary">
-            <div class="capacity-headline"><span>SUPPORTED SETTLEMENT</span><strong id="settlementPopulation">—</strong><small id="settlementPopulationDetail">—</small></div>
-            <div class="capacity-metric"><span>Binding constraints</span><strong id="settlementBinding">—</strong><small id="settlementWarning">Fixed proportions preserved</small></div>
-            <div class="capacity-metric"><span>Food utilization</span><strong id="settlementUtilization">—</strong><small>share of stored edible food allocated</small></div>
-            <div class="capacity-metric"><span>Active food labor</span><strong id="settlementLabor">—</strong><small>hours/person/year · 2,000-hour capacity</small></div>
-          </section>
-          <section class="capacity-section">
-            <div class="capacity-section-heading"><div><p class="eyebrow">SUPPORTED COMPOSITION</p><h2>Population by folk</h2></div><span>The evaluator never changes these shares</span></div>
-            <div id="settlementPopulationBySpecies" class="capacity-nutrients settlement-species"></div>
-          </section>
-          <section class="capacity-section">
-            <div class="capacity-section-heading"><div><p class="eyebrow">FOOD ALLOCATION</p><h2>Shared supply, allocation, and leftovers</h2></div><span id="settlementFoodSummary">—</span></div>
-            <div id="settlementFoods" class="settlement-table"></div>
-          </section>
-          <section class="capacity-section">
-            <div class="capacity-section-heading"><div><p class="eyebrow">RESOURCE FLOWS</p><h2>Where food comes from and what is lost</h2></div><span id="settlementResourceSummary">—</span></div>
-            <div id="settlementFlows" class="capacity-production"></div>
-          </section>
-          <section class="capacity-section settlement-diagnostics">
-            <div><p class="eyebrow">UNUSED LAND</p><dl id="settlementUnusedLand"></dl></div>
-            <div><p class="eyebrow">NAMED LOSSES</p><dl id="settlementLosses"></dl></div>
-            <div><p class="eyebrow">INTERPRETATION</p><p id="settlementInterpretation">—</p></div>
-          </section>
-          <section class="capacity-footnotes">
-            <div><p class="eyebrow">ACCOUNTING SCOPE</p><p>Annual, deterministic production with conserved aquatic access and a caller-selected folk composition.</p></div>
-            <div><p class="eyebrow">OMITTED CONSTRAINTS</p><p>Water, shelter, disease, conflict, trade, migration, prices, and non-food land use remain outside this ceiling.</p></div>
-            <span>Provisional fixture values</span>
-          </section>
-        </div>
       </div>
       <div class="map-status"><span id="cursorCoords">—</span><span id="zoomLabel">100%</span></div>
       <div id="loading" class="loading"><strong>Building the world view</strong><span>Reading geological layers…</span></div>
@@ -410,6 +308,9 @@
           <div><dt>Seasonal range</dt><dd id="temperatureRange"></dd></div>
           <div><dt title="Approximate distance band derived from the exported continentality index; distances at the model limit or farther share the final band.">Distance from ocean</dt><dd id="continentality"></dd></div>
           <div><dt>Prevailing wind</dt><dd id="prevailingWind"></dd></div>
+          <div id="seasonalWindRow" hidden><dt>Seasonal winds</dt><dd id="seasonalWind"></dd></div>
+          <div id="oceanCurrentRow" hidden><dt>Surface current</dt><dd id="oceanCurrent"></dd></div>
+          <div id="upwellingRow" hidden><dt>Annual upwelling index</dt><dd id="upwelling"></dd></div>
         </dl>
         <p class="eyebrow contribution-label">TEMPERATURE CONTRIBUTIONS</p>
         <div class="contributions">
@@ -498,8 +399,13 @@
           <small id="foodPotentialSummary">—</small>
         </div>
         <div id="foodPotentialCategories" class="food-potential-categories"></div>
+        <dl>
+          <div><dt id="localFoodSummaryTitle">Local food support</dt><dd id="localFoodSummary">—</dd></div>
+          <div><dt>Reference scenario and constraints</dt><dd id="localFoodConstraint">—</dd></div>
+          <div><dt>Settlement suitability</dt><dd id="settlementSuitability">—</dd></div>
+        </dl>
         <button id="openCellLedger" class="quiet-button" type="button">Open this cell’s production ledger</button>
-        <p class="food-potential-scope">Potential per compatible hectare. Carrying capacity also applies deterministic field, wet-ground, upland, and orchard land fractions. Natural vegetation biomass is not used as crop yield.</p>
+        <p class="food-potential-scope">Potential per compatible hectare. The production ledger allocates field, wet-ground, upland, and orchard hectares to each scenario.</p>
         <div class="resource-potential-card">
           <span>SELECTED RESOURCE POTENTIAL</span><strong id="resourcePotentialName">—</strong>
           <small id="resourcePotentialValue">—</small>
@@ -516,11 +422,11 @@
   </main>
   <script src="world_columns.js?v=1"></script>
   <script src="sailing.js?v=1"></script>
-  <script src="production_ledger.js?v=6"></script>
-  <script src="settlement_solver.js?v=2"></script>
-  <script src="production_population.js?v=2"></script>
-  <script src="production_ledger_view.js?v=9"></script>
-  <script src="production_map_overlay.js?v=2"></script>
-  <script src="app.js?v=production-diet-1"></script>
+  <script src="production_ledger.js?v=20"></script>
+  <script src="settlement_solver.js?v=7"></script>
+  <script src="production_population.js?v=18"></script>
+  <script src="production_ledger_view.js?v=30"></script>
+  <script src="production_map_overlay.js?v=4"></script>
+  <script src="app.js?v=reference-food-4"></script>
 </body>
 </html>

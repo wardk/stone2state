@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Species catalogue editor · Stone to State</title>
-  <link rel="stylesheet" href="editor.css?v=5">
+  <link rel="stylesheet" href="editor.css?v=6">
   <script src="matrix.js?v=3" defer></script>
-  <script src="editor.js?v=9" defer></script>
+  <script src="editor.js?v=13" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -15,6 +15,7 @@
       <h1>Species catalogue</h1>
     </div>
     <div class="actions">
+      <button id="openCatalogueHelp" type="button" aria-haspopup="dialog" aria-controls="catalogueHelp">Help</button>
       <label class="button import">Open submission<input id="submission" type="file" accept=".yaml,.yml" disabled></label>
       <button id="save" disabled>Save draft</button>
       <button id="validate" disabled>Validate</button>
@@ -80,6 +81,41 @@
       </div>
     </aside>
   </main>
+  <dialog id="catalogueHelp" class="catalogue-help" aria-labelledby="catalogueHelpTitle">
+    <header class="help-header">
+      <h2 id="catalogueHelpTitle">How the catalogue feeds the model</h2>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </header>
+    <div class="help-body">
+      <figure class="help-flow" aria-labelledby="productionFlowTitle">
+        <figcaption id="productionFlowTitle">From habitat to diet</figcaption>
+        <div class="help-pair">
+          <div class="help-node"><h3>Species and habitat</h3><p>The species record describes the climate, terrain, and other conditions it can use.</p></div>
+          <div class="help-node"><h3>Production mode</h3><p>A reusable way to manage land, such as flood-recession cropping or irrigated rice terraces.</p></div>
+        </div>
+        <div class="help-fork" aria-hidden="true"></div>
+        <div class="help-node help-centre"><h3>Harvest operation</h3><p>Connects a species to its production modes and sets the effort tier for a collection pass.</p></div>
+        <span class="help-down" aria-hidden="true">↓</span>
+        <div class="help-node help-centre"><h3>Product</h3><p>Describes a collected output and its uses. Products from the same pass can share a harvest operation and its labor charge.</p></div>
+        <div class="help-fork help-fork-split" aria-hidden="true"></div>
+        <div class="help-pair">
+          <div class="help-node"><h3>Recovery and storage</h3><p>Converts the gross harvest to stored edible kilograms. Crop products can specify their own recovery and storage values.</p></div>
+          <div class="help-node"><h3>Food category and nutrition</h3><p>The product links to a production system and its food category. A crop product can override the category’s calories, protein, fat, and fibre per edible kilogram.</p></div>
+        </div>
+        <div class="help-fork" aria-hidden="true"></div>
+        <div class="help-node help-centre help-result"><h3>Diet and population support</h3><p>The solver uses stored food, its nutrient values, and the labor budget to estimate how many people it can feed.</p></div>
+      </figure>
+      <section class="help-section" aria-labelledby="scenarioHelpTitle">
+        <h3 id="scenarioHelpTitle">Production mode and scenario</h3>
+        <p>In the lore ledger, the <strong>Production scenario</strong> dropdown selects a mode. The full scenario includes the tile and choices such as water, seed and stock access, or pulse rotation. At Rooloe Roe, the conservative and upper water estimates are two scenarios using the same irrigated rice terraces mode.</p>
+        <p>In <strong>Capacity</strong> and <strong>Settlement</strong>, production scenarios are presets from the generic food catalogue. They set how land is shared among systems such as crop fields, browse, and pastoral meat.</p>
+      </section>
+      <section class="help-section" aria-labelledby="exampleHelpTitle">
+        <h3 id="exampleHelpTitle">Where to edit</h3>
+        <p>Use <strong>Habitat</strong> for species requirements. In <strong>Products</strong>, set the harvest’s effort and production modes, then link the outputs. For example, cattail starch and fibre share a rhizome harvest. Marsh elder’s whole seed uses its own nutrition, and palm oil uses a recovery value to turn fruit bunches into oil.</p>
+      </section>
+    </div>
+  </dialog>
   <dialog id="fieldDialog" class="field-dialog" aria-labelledby="fieldDialogTitle">
     <form method="dialog">
       <h2 id="fieldDialogTitle"></h2>

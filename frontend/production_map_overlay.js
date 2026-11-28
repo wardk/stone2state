@@ -1,12 +1,7 @@
 "use strict";
 
 (function (root) {
-  const modes = {
-    irrigated_rice_terrace: {label: "Rice terraces", rgb: [196, 138, 255], note: "Upper bound if irrigation can reach the paddies."},
-    andean_bench: {label: "Andean benches", rgb: [255, 174, 68], note: "Coarse bench area with a suitable linked crop."},
-    flood_recession: {label: "Flood-recession cropping", rgb: [74, 226, 168], note: "Wet ground with a post-flood window suitable for at least one linked crop."},
-    sluice_managed_fields: {label: "Sluice-managed fields", rgb: [91, 187, 255], note: "Upper bound if freshwater levels can be controlled on the screened wet ground."},
-  };
+  let modes = {};
   const bands = [
     {limit: 100, label: "Up to 100", alpha: 120},
     {limit: 500, label: "100–500", alpha: 165},
@@ -17,6 +12,25 @@
   const cache = new WeakMap();
   let requestId = 0;
   let active = null;
+
+  async function populate() {
+    const select = document.getElementById("productionOverlay");
+    try {
+      const catalogue = await root.ProductionLedgerView.loadCatalogue();
+      modes = Object.fromEntries(Object.entries(catalogue.production_mode_registry.modes)
+        .filter(([, definition]) => definition.overlay)
+        .map(([id, definition]) => [id, {...definition.overlay, label: definition.name,
+          anchor: definition.documentation_anchor, managedWater: Boolean(definition.water_area_label)}]));
+      select.replaceChildren(new Option("Off", ""), ...Object.entries(modes).flatMap(([id, mode]) => mode.managedWater
+        ? [new Option(`${mode.label} · conservative`, `${id}:conservative`), new Option(`${mode.label} · upper`, `${id}:upper`)]
+        : [new Option(mode.label, id)]));
+      select.disabled = false;
+    } catch (error) {
+      const status = document.getElementById("productionOverlayStatus");
+      status.hidden = false;
+      status.textContent = error.message;
+    }
+  }
 
   function makeRaster(world, areas, rgb) {
     const raster = document.createElement("canvas");
@@ -35,11 +49,13 @@
     return {count, raster};
   }
 
-  async function activate(world, modeId, refresh, selectedIndex) {
+  async function activate(world, selection, refresh, selectedIndex) {
     const id = ++requestId;
     const legend = document.getElementById("productionOverlayLegend");
     const status = document.getElementById("productionOverlayStatus");
+    const [modeId, waterCase] = selection.split(":");
     const mode = modes[modeId];
+    const label = mode && waterCase ? `${mode.label} · ${waterCase} estimate` : mode?.label;
     active = null;
     status.hidden = !mode;
     legend.hidden = true;
@@ -53,16 +69,17 @@
       if (id !== requestId) return;
       if (!cache.has(world)) cache.set(world, new Map());
       const overlays = cache.get(world);
-      if (!overlays.has(modeId)) {
+      if (!overlays.has(selection)) {
         const records = [...catalogue.species, ...(catalogue.production_species ?? [])];
-        const areas = root.ProductionLedger.screenMode(world, records, modeId);
-        overlays.set(modeId, {modeId, mode, areas, ...makeRaster(world, areas, mode.rgb)});
+        const areas = root.ProductionLedger.screenMode(world, records, modeId, waterCase);
+        overlays.set(selection, {modeId, mode, waterCase, label, areas, ...makeRaster(world, areas, mode.rgb)});
       }
-      active = overlays.get(modeId);
+      active = overlays.get(selection);
       status.hidden = true;
       legend.hidden = false;
-      document.getElementById("productionOverlayTitle").textContent = `${mode.label} · potential hectares per tile`;
+      document.getElementById("productionOverlayTitle").textContent = `${label} · potential hectares per tile`;
       document.getElementById("productionOverlayNote").textContent = `${mode.note} Seed access assumed. ${number.format(active.count)} highlighted tiles.`;
+      document.getElementById("productionOverlayGuide").href = `../docs/production_modes.md#${mode.anchor}`;
       const key = document.getElementById("productionOverlayBands");
       key.replaceChildren(...bands.map(({label, alpha}) => {
         const item = document.createElement("span");
@@ -81,7 +98,7 @@
   function describe(index) {
     if (!active || index == null) return "";
     const area = active.areas[index];
-    return `${area > 0 && area < 0.01 ? "<0.01" : number.format(area)} ha · ${active.mode.label}`;
+    return `${area > 0 && area < 0.01 ? "<0.01" : number.format(area)} ha · ${active.label}`;
   }
 
   function updateSelection(index) {
@@ -111,5 +128,6 @@
     context.restore();
   }
 
-  root.ProductionMapOverlay = {activate, draw, describe, updateSelection, get modeId() { return active?.modeId; }};
+  root.ProductionMapOverlay = {populate, activate, draw, describe, updateSelection,
+    get modeId() { return active?.modeId; }, get waterCase() { return active?.waterCase; }};
 })(window);

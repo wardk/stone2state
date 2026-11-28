@@ -449,6 +449,20 @@ def fishing_access_count_arrays(
     return FrozenDict(result)
 
 
+def fishing_production(entitlement, kind, technology, config):
+    """Apply catch efficiency, post-harvest survival, and labour to one entitlement."""
+    system_id = f"{kind}_fishing"
+    efficiency = technology.aquatic_yield_multiplier_by_system.get(system_id, 1.0)
+    labor_multiplier = technology.aquatic_labor_multiplier_by_system.get(system_id, 1.0)
+    labor_rate = getattr(config, f"{kind}_labor_hours_per_kg_catch", config.labor_hours_per_kg_catch)
+    processing = min(1.0, config.processing_survival * technology.processing_survival_multiplier)
+    storage = min(1.0, config.storage_survival * technology.storage_survival_multiplier)
+    gross = entitlement * efficiency
+    edible_before = gross * config.edible_fraction
+    processed = edible_before * processing
+    return gross, edible_before, processed, processed * storage, gross * labor_rate * labor_multiplier
+
+
 def fishing_flows_for_cell(
     world: object,
     x_index: int,
@@ -471,23 +485,16 @@ def fishing_flows_for_cell(
         system_id = f"{resource.water_body_type}_fishing"
         yield_multiplier = technology.aquatic_yield_multiplier_by_system.get(system_id, 1.0)
         labor_multiplier = technology.aquatic_labor_multiplier_by_system.get(system_id, 1.0)
-        labor_hours_per_kg = {
-            "river": config.river_labor_hours_per_kg_catch,
-            "secondary_river": config.secondary_river_labor_hours_per_kg_catch,
-            "floodplain": config.floodplain_labor_hours_per_kg_catch,
-            "estuary": config.estuary_labor_hours_per_kg_catch,
-        }.get(resource.water_body_type, config.labor_hours_per_kg_catch)
         period_entitlement = assigned_catch * period.duration_days / 365.0
-        gross = period_entitlement * yield_multiplier
-        edible_before_processing = gross * config.edible_fraction
+        gross, edible_before_processing, after_processing, edible, labor = fishing_production(
+            period_entitlement, resource.water_body_type, technology, config,
+        )
         processing_survival = min(
             1.0, config.processing_survival * technology.processing_survival_multiplier
         )
         storage_survival = min(
             1.0, config.storage_survival * technology.storage_survival_multiplier
         )
-        after_processing = edible_before_processing * processing_survival
-        edible = after_processing * storage_survival
         flows.append(ResourceFlow(
             period.id,
             resource_id,
@@ -506,7 +513,7 @@ def fishing_flows_for_cell(
             edible_before_processing - after_processing,
             after_processing - edible,
             edible,
-            gross * labor_hours_per_kg * labor_multiplier,
+            labor,
             {
                 "catch_multiplier": yield_multiplier,
                 "processing_survival": processing_survival,

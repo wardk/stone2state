@@ -150,7 +150,9 @@ def run(seed=12345, grid_width=320, grid_height=200, include_upstream=True, base
         for name, pg_config in variants.items():
             geography = generate_population_geography(pg_config, world.topology, world.elevation, world.climate,
                 world.hydrology, world.soil, world.vegetation, world.food_production_potential,
-                world.resource_potential, world.sailing, seed=world.config.seed)
+                world.resource_potential, world.sailing, seed=world.config.seed,
+                production_systems={system.id: system for system in world.config.agriculture.production_systems},
+                fishing=world.config.fishing)
             add(name, cfg, geography, changed=(changed[name],))
         add("routed_catchment_costs", cfg, routed_catchment_variant(world),
             changed=("population_geography.catchment_cost_routing_diagnostic",))

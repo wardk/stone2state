@@ -144,6 +144,8 @@ def generate_world(
         population_geography_build = build_population_geography(
             config.population_geography, topology, elevation, climate, hydrology, soil,
             vegetation, food_production_potential, resource_potential, sailing, seed=config.seed,
+            production_systems={system.id: system for system in config.agriculture.production_systems},
+            fishing=config.fishing,
         )
 
     with stage("network_development"):

@@ -5,6 +5,8 @@ import heapq
 import numpy as np
 
 from .ocean_connectivity import connected_ocean
+from .ocean_currents import compute_coastal_sst_bleed, compute_ocean_currents
+from .seasonal_winds import compute_seasonal_winds
 
 from .generation_result import RuleParameter, StageContract, timed_generation
 
@@ -189,6 +191,31 @@ def generate_climate(
     moderation = climate.ocean_moderation_strength * (1.0 - continentality)
     moderation = np.where(ocean, np.maximum(moderation, OCEAN_MINIMUM_MODERATION), moderation)
     ocean_effect = (climate.ocean_temperature_c - latitude_temperature) * moderation
+
+    # Estimate how ocean heat transport changes sea and coastal temperatures.
+    base_sst_c = latitude_temperature + ocean_effect
+    ocean_currents = compute_ocean_currents(
+        ocean_mask=ocean,
+        lat_deg=latitude_deg,
+        base_sst_c=base_sst_c,
+        config=climate.ocean_currents,
+        cell_width_km=topology.cell_width_km,
+        cell_height_km=topology.cell_height_km,
+    )
+    current_temperature_effect = None
+    if climate.ocean_currents.enabled:
+        coastal_bleed = compute_coastal_sst_bleed(
+            sst_anomaly_c=ocean_currents.sst_anomaly_c,
+            ocean_mask=ocean,
+            continentality=continentality,
+            coupling=climate.ocean_currents.coastal_land_coupling,
+            bleed_km=climate.ocean_currents.coastal_bleed_km,
+            cell_width_km=topology.cell_width_km,
+            cell_height_km=topology.cell_height_km,
+        )
+        current_temperature_effect = np.where(ocean, ocean_currents.sst_anomaly_c, coastal_bleed)
+        ocean_effect = ocean_effect + current_temperature_effect
+
     annual_temperature = latitude_temperature + elevation_effect + ocean_effect
 
     tilt_scale = climate.axial_tilt_deg / 23.5 if climate.axial_tilt_deg else 0.0
@@ -203,6 +230,17 @@ def generate_climate(
     ) * tilt_scale
 
     wind_x, wind_y = _prevailing_winds(latitude_deg, rng)
+
+    # Seasonal wind and upwelling are diagnostics alongside the prevailing wind.
+    seasonal_winds = compute_seasonal_winds(
+        ocean_mask=ocean,
+        lat_deg=latitude_deg,
+        annual_wind_x=wind_x,
+        annual_wind_y=wind_y,
+        config=climate.seasonal_winds,
+        axial_tilt_deg=climate.axial_tilt_deg,
+    )
+
     # The atmosphere only encounters terrain above sea level. Smoothing raw
     # bathymetry here would incorrectly turn submarine ridges and trenches into
     # rain bands visible across the ocean.
@@ -257,6 +295,17 @@ def generate_climate(
         orographic_precipitation_mm=orographic_precipitation,
         annual_precipitation_mm=annual_precipitation,
         seasonal_precipitation_mm=seasonal_precipitation,
+        ocean_current_u_ms=ocean_currents.current_u_ms,
+        ocean_current_v_ms=ocean_currents.current_v_ms,
+        ocean_current_speed_ms=ocean_currents.current_speed_ms,
+        ocean_sst_anomaly_c=ocean_currents.sst_anomaly_c,
+        ocean_current_temperature_effect_c=current_temperature_effect,
+        ocean_gyre_streamfunction=ocean_currents.gyre_streamfunction,
+        ocean_basin_id=ocean_currents.basin_id,
+        seasonal_wind_x=seasonal_winds.seasonal_wind_x,
+        seasonal_wind_y=seasonal_winds.seasonal_wind_y,
+        seasonal_upwelling_index=seasonal_winds.seasonal_upwelling_index,
+        annual_upwelling_index=seasonal_winds.annual_upwelling_index,
     )
 
 

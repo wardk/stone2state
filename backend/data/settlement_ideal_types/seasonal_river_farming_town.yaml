@@ -1,0 +1,55 @@
+format_version: 1
+id: seasonal_river_farming_town
+name: Seasonal-river farming town
+description: >
+  A seasonal river supports a grain-and-pulse farming district.
+  A small share of the fields produces sesame, and suitable slopes carry managed olive groves.
+  Dry stores and pressed oils carry the town through the dry season.
+reference_population: 10000
+diet_profile: reference_human
+basis: >
+  Illustrative annual-average food budget. The central portions form one diet.
+  The low and high portions are sensitivities for individual foods.
+food_sources:
+  - food: dry_grain
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 385, central: 470, high: 530}
+    nutrition_per_kg: {energy_kcal: 3450, protein_g: 110, fat_g: 45, fibre_g: 80}
+    basis: Stored grain from rain-fed fields and fields in rotation.
+  - food: dry_pulses
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 55, central: 85, high: 120}
+    nutrition_per_kg: {energy_kcal: 3400, protein_g: 220, fat_g: 80, fibre_g: 150}
+  - food: roots_and_tubers
+    source: local
+    stored_edible_g_per_person_per_day: {low: 100, central: 180, high: 280}
+    nutrition_per_kg: {energy_kcal: 800, protein_g: 15, fat_g: 3, fibre_g: 25}
+  - food: sesame_oil
+    source: catchment
+    species_id: FL_080
+    stored_edible_g_per_person_per_day: {low: 5, central: 12, high: 18}
+    nutrition_per_kg: {energy_kcal: 8840, protein_g: 0, fat_g: 1000, fibre_g: 0}
+    basis: Edible pressed oil after losses from a share of existing fields.
+  - food: olive_oil
+    source: catchment
+    species_id: FL_029
+    stored_edible_g_per_person_per_day: {low: 0, central: 5, high: 10}
+    nutrition_per_kg: {energy_kcal: 8840, protein_g: 0, fat_g: 1000, fibre_g: 0}
+    basis: Cultivated olive production from mature groves where suitable land and stock are available.
+  - food: fruit
+    source: catchment
+    stored_edible_g_per_person_per_day: {low: 60, central: 130, high: 190}
+    nutrition_per_kg: {energy_kcal: 600, protein_g: 7, fat_g: 4, fibre_g: 20}
+production_checks:
+  - Keep the grain and pulse rotation in the land account when allocating fields to sesame.
+  - Track sowing and harvest windows and the stored oil recovered per kilogram of seed.
+  - Test orchard area, maturity and pressing recovery for cultivated olives.
+  - Check that the town can store enough grain, pulses and oil through the dry season.
+counterparts:
+  - {name: To Pinguwe, cell: [589, 148], role: primary}
+  - {name: Sicomon, cell: [418, 204], role: comparison}
+references:
+  - title: Project crop and rotation assumptions
+    path: docs/production_modes.md
+  - title: Sesame and wild olive habitat records
+    path: backend/data/species_catalog.yaml

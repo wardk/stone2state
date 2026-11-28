@@ -85,7 +85,10 @@ class SettlementSnapshotTests(unittest.TestCase):
                                                     world.population_geography, world.network_development)
         more_settled = generate_settlement_snapshot(replace(config, urban_share=0.3), world.topology,
                                                    world.population_geography, world.network_development)
-        self.assertGreater(len(spread.settlements), len(concentrated.settlements))
+        self.assertGreater(
+            sum(item.tier == "regional urban centre" for item in spread.settlements),
+            sum(item.tier == "regional urban centre" for item in concentrated.settlements),
+        )
         self.assertGreater(more_settled.settled_reference_people, world.settlement_snapshot.settled_reference_people)
         self.assertAlmostEqual(more_settled.target_reference_people,
                                world.settlement_snapshot.target_reference_people, places=4)
